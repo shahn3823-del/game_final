@@ -1,0 +1,14 @@
+# 원래 전시 사진: 남의 저작물, 참고용으로만 로컬에 둔다
+상상나라 사진/
+
+# 녹화 데이터와 비밀
+data/raw/
+*.csv
+!logs/sample_*.csv
+.env
+.env.*
+
+# 빌드
+node_modules/
+dist/
+.vite/

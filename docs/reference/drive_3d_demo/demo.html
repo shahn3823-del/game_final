@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>영차영차 건물 지나가기 시제품</title>
+<style>
+@font-face{font-family:Jua;src:url(jua-korean-400-normal.woff2)}
+html,body{margin:0;background:#222}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:url(../../../public/img/yeongcha/bg_sky.png) 0 0/1920px 1080px}
+#world{position:absolute;inset:0;perspective:700px;perspective-origin:960px 540px}
+#world *{position:absolute;transform-style:preserve-3d}
+.ground{left:0;top:0;width:1920px;height:1080px}
+/* 땅: 카메라 높이 260px 아래 평면 */
+.plane{left:-3040px;width:8000px;height:6000px;top:800px;transform-origin:50% 0;transform:translateZ(600px) rotateX(-90deg);}
+.walk{background:#E7DFCB}
+.road{left:-120px;width:2160px;top:800px;height:7000px;transform-origin:50% 0;transform:translateZ(600px) rotateX(-90deg);background:#7C8480}
+.center{left:948px;width:24px;top:800px;height:7000px;transform-origin:50% 0;transform:translateZ(600px) rotateX(-90deg) translateZ(1px);background:#FFD84A}
+.dash{width:22px;height:220px;top:800px;transform-origin:50% 0;background:#FFFDF6}
+.fac{bottom:auto;backface-visibility:visible;border-radius:6px;box-shadow:inset 0 0 0 3px rgba(0,0,0,.05)}
+.fac i{position:absolute;background:#FFFDF6;opacity:.9;border-radius:4px}
+#tower{position:absolute;left:910px;top:300px;height:250px}
+#dash{position:absolute;left:210px;top:768px;width:1500px}
+#hint{position:absolute;left:24px;top:20px;font:34px Jua;color:#0F4A34;background:#FFFDF6;padding:10px 22px;border-radius:30px}
+</style></head><body>
+<div id="stage">
+ <img id="tower" src="../../../public/img/yeongcha/tower_far.png">
+ <div id="world"></div>
+ <img id="dash" src="../../../public/img/yeongcha/dashboard.png">
+ <div id="hint"></div>
+</div>
+<script>
+const COLORS=['#F2C66B','#E8798B','#8FCFCB','#F3E3B0','#C3A6DD','#F2C66B','#8FD1C5','#EE9C8A'];
+const W=document.getElementById('world'), GY=800;
+const add=(cls,css)=>{const d=document.createElement('div');d.className=cls;Object.assign(d.style,css||{});W.appendChild(d);return d;};
+add('plane walk');add('road');add('center');
+// 차선 점선 (양쪽)
+const dashes=[];for(let k=0;k<14;k++)for(const x of [560,1340]){dashes.push({el:add('dash',{left:x+'px'}),z:k*450,x});}
+// 건물: 길이(z방향) 520, 높이 다양, 길 양옆 x=±820
+const blds=[];
+function facade(color,len,h){const d=add('fac',{width:len+'px',height:h+'px',background:color});
+  const cols=Math.floor(len/110), rows=Math.floor((h-60)/110);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const w=document.createElement('i');Object.assign(w.style,{left:(30+c*110)+'px',top:(40+r*110)+'px',width:'62px',height:'58px'});d.appendChild(w);}
+  return d;}
+for(let i=0;i<10;i++)for(const side of [-1,1]){
+  const h=380+((i*37+(side>0?90:0))%5)*80, len=520;
+  blds.push({el:facade(COLORS[(i+(side>0?3:0))%COLORS.length],len,h),side,h,len,z:i*600});}
+const FAR=6000;
+function frame(off){ // off = 지금까지 달린 거리(px)
+  for(const b of blds){let z=(b.z-off)%FAR; if(z<-700) z+=FAR;
+    const x=b.side<0?960-820:960+820, o=b.side<0?'0 100%':'100% 100%';
+    b.el.style.left=(b.side<0?x:x-b.len)+'px'; b.el.style.top=(GY-b.h)+'px'; b.el.style.transformOrigin=o;
+    b.el.style.transform=`translateZ(${-z}px) rotateY(${b.side<0?90:-90}deg)`;
+    b.el.style.filter=`brightness(${1-Math.min(z/FAR,1)*.08})`;}
+  for(const d of dashes){let z=(d.z-off)%6300; if(z<-300) z+=6300;
+    d.el.style.transform=`rotateX(-90deg) translateY(${z}px) translateZ(1px)`;}
+}
+const q=new URLSearchParams(location.search), off=+(q.get('off')||0);
+document.getElementById('hint').textContent='달린 거리 '+off;
+frame(off);
+if(q.get('play')){let o=0;(function t(){o+=14;frame(o);requestAnimationFrame(t);})();}
+</script></body></html>

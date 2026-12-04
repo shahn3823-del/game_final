@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>미니 똥버스 화면 레퍼런스 (종이 질감)</title>
+<style>
+@font-face{font-family:Jua;src:url(fonts/jua-korean-400-normal.woff2) format('woff2');}
+@font-face{font-family:Jua;src:url(fonts/jua-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF;}
+:root{
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .25  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --fiber:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+*{box-sizing:border-box;margin:0}
+body{background:#ddd;font-family:Jua,sans-serif;padding:20px;display:grid;gap:20px;justify-content:center}
+.screen{width:844px;height:390px;position:relative;overflow:hidden;background:#F3FBF1}
+.screen svg{position:absolute;inset:0;width:844px;height:390px}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--grain),var(--fiber);mix-blend-mode:multiply;opacity:.6}
+text{font-family:Jua,sans-serif}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <!-- 종이 한 장 높이 그림자 -->
+  <filter id="lift" x="-10%" y="-10%" width="120%" height="130%">
+    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feDropShadow in="d" dx="0" dy="2.5" stdDeviation=".4" flood-color="#0F2A20" flood-opacity=".28" result="s1"/>
+    <feDropShadow in="d" dx="0" dy="8" stdDeviation="5" flood-color="#0F2A20" flood-opacity=".18" result="s2"/>
+    <feMerge><feMergeNode in="s2"/><feMergeNode in="s1"/></feMerge>
+  </filter>
+  <symbol id="car" viewBox="0 0 160 92">
+    <path d="M14 46 Q14 38 24 37 L46 35 L60 14 Q63 10 70 10 L110 10 Q117 10 121 15 L136 35 L146 37 Q154 39 154 48 L154 64 Q154 70 148 70 L18 70 Q10 70 10 63 Z" fill="#FFD84A"/>
+    <path d="M67 18 L98 18 L98 35 L56 35 Z" fill="#0F4A34"/><path d="M104 18 L114 18 Q117 18 119 21 L129 35 L104 35 Z" fill="#0F4A34"/>
+    <rect x="10" y="50" width="144" height="5" fill="#5AB953"/>
+    <circle cx="44" cy="72" r="16" fill="#0F4A34"/><circle cx="44" cy="72" r="6" fill="#FFFDF6"/>
+    <circle cx="120" cy="72" r="16" fill="#0F4A34"/><circle cx="120" cy="72" r="6" fill="#FFFDF6"/>
+  </symbol>
+  <symbol id="tower" viewBox="0 0 96 240" overflow="visible">
+    <rect x="46" y="0" width="4" height="62" fill="#0F4A34"/><rect x="45" y="14" width="6" height="8" fill="#E8532B"/><rect x="45" y="34" width="6" height="8" fill="#E8532B"/>
+    <path d="M44 62 L52 62 L54 96 L42 96 Z" fill="#0F4A34"/>
+    <path d="M26 96 Q26 86 48 86 Q70 86 70 96 L70 118 Q70 126 48 126 Q26 126 26 118 Z" fill="#0F4A34"/>
+    <rect x="28" y="102" width="40" height="7" fill="#FFD84A"/>
+    <path d="M40 126 L56 126 L60 240 L36 240 Z" fill="#FFFDF6"/>
+  </symbol>
+  <symbol id="bolt" viewBox="0 0 24 28"><path d="M14 0 L2 16 L11 16 L8 28 L22 10 L13 10 Z" fill="#0F4A34"/></symbol>
+</defs></svg>
+
+<script>
+const C={sheet:'#FFFDF6',green:'#5AB953',deep:'#0F4A34',yellow:'#FFD84A',sky:'#CFE8F2',soil:'#B5745A',soil2:'#9C5F49',
+  hill:'#A9D69A',hill2:'#8CC883',water:'#BFE4F5',fire:'#E8532B',fire2:'#F28C38',tray:'#2A3A3F',dough:'#FBEFC2',baked:'#C9772E',baked2:'#8F4E1C',red:'#B3262E',road:'#7C8480',walk:'#E7DFCB'};
+const body=document.body;
+const screen=()=>{};
+function screen0(id,inner){const d=document.createElement('section');d.className='screen';d.id=id;
+  d.innerHTML=`<svg viewBox="0 0 844 390">${inner}</svg>`;body.appendChild(d);}
+
+/* 에너지 칸: n칸 중 f칸 채움 */
+function energy(n,f,x=820,y=20){let s='';const w=40,h=30,g=8;const x0=x-n*(w+g);
+  for(let i=0;i<n;i++){const xx=x0+i*(w+g);
+    s+= i<f ? `<g filter="url(#lift)"><rect x="${xx}" y="${y}" width="${w}" height="${h}" rx="7" fill="${C.yellow}" stroke="${C.deep}" stroke-width="3"/></g><use href="#bolt" x="${xx+13}" y="${y+6}" width="15" height="18"/>`
+            : `<rect x="${xx}" y="${y}" width="${w}" height="${h}" rx="7" fill="none" stroke="${C.deep}" stroke-opacity=".45" stroke-width="3" stroke-dasharray="7 5"/>`;}
+  return s;}
+function plus(x,y){return `<text x="${x}" y="${y}" font-size="40" fill="${C.deep}" text-anchor="end">+1</text>`;}
+function say(t,y=356,dark=false){const w=t.length*25+56;
+  return `<g filter="url(#lift)"><rect x="${422-w/2}" y="${y-34}" width="${w}" height="50" rx="25" fill="${dark?C.deep:C.sheet}"/></g><text x="422" y="${y}" font-size="26" text-anchor="middle" fill="${dark?C.sheet:C.deep}">${t}</text>`;}
+function arrowsLR(cx,cy,s=1,col=C.deep){return `<g transform="translate(${cx} ${cy}) scale(${s})" filter="url(#lift)">
+  <path d="M-70 0 L-44 -19 L-44 -8 L-10 -8 L-10 8 L-44 8 L-44 19 Z" fill="${col}"/><path d="M70 0 L44 -19 L44 -8 L10 -8 L10 8 L44 8 L44 19 Z" fill="${col}"/></g>`;}
+
+/* ================= 0 홈 ================= */
+function homeCard(x,rot,icon,done){return `<g transform="translate(${x} 205) rotate(${rot})"><g filter="url(#lift)"><rect x="-105" y="-112" width="210" height="224" rx="20" fill="${done?C.green:C.yellow}"/></g>
+  <rect x="-91" y="-98" width="182" height="196" rx="13" fill="${C.sheet}" filter="url(#rough)"/>${icon}</g>`;}
+const icoCar=`<use href="#car" x="-72" y="-44" width="144" height="83" filter="url(#rough)"/>`;
+function walnut(cx,cy,r,st){ // 0 반죽, 1 굽는 중, 2 완성
+  if(st===0) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${C.dough}"/>`;
+  if(st===1) return `<circle cx="${cx}" cy="${cy}" r="${r+4}" fill="none" stroke="${C.yellow}" stroke-width="3" opacity=".8"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${C.yellow}"/><circle cx="${cx}" cy="${cy}" r="${r*.55}" fill="#FFB52E"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${C.baked}"/>
+   <path d="M${cx} ${cy-r*.85} Q${cx-r*.25} ${cy} ${cx} ${cy+r*.85}" stroke="${C.baked2}" stroke-width="${r*.13}" fill="none" stroke-linecap="round"/>
+   <path d="M${cx-r*.62} ${cy-r*.45} Q${cx-r*.2} ${cy-r*.2} ${cx-r*.6} ${cy+r*.4}" stroke="${C.baked2}" stroke-width="${r*.11}" fill="none" stroke-linecap="round"/>
+   <path d="M${cx+r*.62} ${cy-r*.45} Q${cx+r*.3} ${cy} ${cx+r*.58} ${cy+r*.45}" stroke="${C.baked2}" stroke-width="${r*.11}" fill="none" stroke-linecap="round"/>
+   <path d="M${cx-r*.5} ${cy-r*.6} Q${cx} ${cy-r*.95} ${cx+r*.5} ${cy-r*.6}" stroke="#E6A260" stroke-width="${r*.1}" fill="none" stroke-linecap="round"/>`;}
+const icoHodu=`<g filter="url(#rough)"><rect x="-70" y="-52" width="140" height="96" rx="14" fill="${C.tray}"/>${walnut(-36,-26,19,2)}${walnut(8,-26,19,2)}${walnut(-36,18,19,2)}${walnut(8,18,19,0)}<circle cx="50" cy="-26" r="0"/><rect x="-8" y="44" width="16" height="12" fill="${C.tray}"/><rect x="-12" y="54" width="24" height="34" rx="5" fill="${C.red}"/></g>`;
+function cabbage(x,y,s,st){ if(st<=0) return '';
+  if(st===1) return `<ellipse cx="${x-5*s}" cy="${y-5*s}" rx="${7*s}" ry="${3.5*s}" fill="${C.green}" transform="rotate(-30 ${x-5*s} ${y-5*s})"/><ellipse cx="${x+5*s}" cy="${y-5*s}" rx="${7*s}" ry="${3.5*s}" fill="${C.green}" transform="rotate(30 ${x+5*s} ${y-5*s})"/>`;
+  const R=st===2?17:24; let o='';
+  for(let a=0;a<6;a++){const an=a*60+15, rx=x+Math.cos(an*Math.PI/180)*R*s*.75, ry=y-R*s*.35+Math.sin(an*Math.PI/180)*R*s*.4;
+    o+=`<ellipse cx="${rx}" cy="${ry}" rx="${R*s*.62}" ry="${R*s*.36}" fill="${a%2?'#3E9A45':C.green}" transform="rotate(${an} ${rx} ${ry})"/>`;}
+  if(st===3) o+=`<circle cx="${x}" cy="${y-R*s*.5}" r="${R*s*.55}" fill="#CBEBA8"/><path d="M${x-R*s*.3} ${y-R*s*.75} Q${x} ${y-R*s*.4} ${x+R*s*.1} ${y-R*s*.1}" stroke="#9ACB7C" stroke-width="${2*s}" fill="none"/>`;
+  return o;}
+function corn(x,y,s,st){ if(st<=0) return ''; if(st===1) return cabbage(x,y,s,1);
+  const h=(st===2?52:92)*s; let o=`<rect x="${x-2.5*s}" y="${y-h}" width="${5*s}" height="${h}" fill="#3E9A45"/>`;
+  const n=st===2?3:5; for(let i=0;i<n;i++){const yy=y-h*(.25+i*.17), d=i%2?1:-1;
+    o+=`<ellipse cx="${x+d*13*s}" cy="${yy}" rx="${15*s}" ry="${4.2*s}" fill="${i%2?C.green:'#3E9A45'}" transform="rotate(${d*-28} ${x+d*13*s} ${yy})"/>`;}
+  if(st===3) o+=`<ellipse cx="${x+6*s}" cy="${y-h*.62}" rx="${5.5*s}" ry="${13*s}" fill="${C.yellow}" transform="rotate(14 ${x+6*s} ${y-h*.62})"/><ellipse cx="${x}" cy="${y-h-4*s}" rx="${3*s}" ry="${9*s}" fill="#E9C46A"/>`;
+  return o;}
+function flower(x,y,s,st){ if(st<=0) return ''; if(st===1) return cabbage(x,y,s,1);
+  const h=(st===2?40:70)*s; let o=`<rect x="${x-2*s}" y="${y-h}" width="${4*s}" height="${h}" fill="#3E9A45"/>`;
+  for(let i=0;i<4;i++){const yy=y-h*(.2+i*.2), d=i%2?1:-1;
+    o+=`<ellipse cx="${x+d*10*s}" cy="${yy}" rx="${11*s}" ry="${4*s}" fill="${C.green}" transform="rotate(${d*-25} ${x+d*10*s} ${yy})"/>`;
+    if(st===3) o+=`<circle cx="${x+d*13*s}" cy="${yy-8*s}" r="${6*s}" fill="#B79AE0"/><circle cx="${x+d*13*s}" cy="${yy-8*s}" r="${2*s}" fill="${C.yellow}"/>`;}
+  return o;}
+const icoWater=`<g filter="url(#rough)"><path d="M-70 60 L-22 -20 L22 -20 L70 60 Z" fill="${C.soil}"/><path d="M0 34 L-8 -70 L8 -70 Z" fill="${C.water}"/><circle cx="-13" cy="-62" r="4" fill="${C.water}"/><circle cx="14" cy="-54" r="4" fill="${C.water}"/><circle cx="-16" cy="-40" r="3" fill="${C.water}"/>
+  ${cabbage(-34,46,1.1,3)}${cabbage(34,46,1.1,3)}<rect x="-6" y="30" width="12" height="34" fill="#8FA3AE"/><rect x="-9" y="24" width="18" height="10" rx="3" fill="${C.deep}"/></g>`;
+screen('g0',`<rect width="844" height="390" fill="#F3FBF1"/>
+  ${homeCard(150,-3,icoCar,true)}${homeCard(400,1.5,icoHodu,false)}${homeCard(650,-1.5,icoWater,false)}
+  <path d="M130 250 l14 16 l28 -34" transform="rotate(-3 150 205)" stroke="${C.green}" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+  <text x="34" y="52" font-size="30" fill="${C.deep}">카드에 코를 대 봐!</text>${energy(3,1)}`);
+
+/* ================= A 자동차 (앞뒤) ================= */
+const VX=422,HY=168;
+function bld(x0,x1,col,hs,side){ // side -1 왼쪽, +1 오른쪽
+  const by=x=>HY+Math.abs(VX-x)*0.15, ty=x=>HY-Math.abs(VX-x)*0.52*hs;
+  let o=`<polygon points="${x0},${ty(x0)} ${x1},${ty(x1)} ${x1},${by(x1)} ${x0},${by(x0)}" fill="${col}"/>`;
+  for(const f of [.22,.46,.7]){const a=ty(x0)+(by(x0)-ty(x0))*f,b=ty(x1)+(by(x1)-ty(x1))*f;
+    const w0=Math.abs(VX-x0)*0.05,w1=Math.abs(VX-x1)*0.05;
+    o+=`<polygon points="${x0+side*-6},${a} ${x1+side*4},${b} ${x1+side*4},${b+w1} ${x0+side*-6},${a+w0}" fill="${C.sheet}" opacity=".55"/>`;}
+  // 창살
+  const n=Math.max(2,Math.round(Math.abs(x1-x0)/26));
+  for(let i=1;i<n;i++){const x=x0+(x1-x0)*i/n; o+=`<line x1="${x}" y1="${ty(x)}" x2="${x}" y2="${by(x)}" stroke="${col}" stroke-width="${3+Math.abs(VX-x)*.012}"/>`;}
+  return o;}
+function tree(x,y,s){return `<rect x="${x-3*s}" y="${y-26*s}" width="${6*s}" height="${26*s}" fill="#8A5A3C"/><circle cx="${x}" cy="${y-40*s}" r="${20*s}" fill="${C.green}"/><circle cx="${x-12*s}" cy="${y-30*s}" r="${13*s}" fill="#3E9A45"/><circle cx="${x+13*s}" cy="${y-32*s}" r="${12*s}" fill="${C.hill2}"/>`;}
+function road(){let o=`<rect y="${HY}" width="844" height="${390-HY}" fill="${C.walk}"/>
+  <polygon points="${VX-16},${HY} ${VX+16},${HY} 990,390 -146,390" fill="${C.road}"/>
+  <polygon points="${VX-1.5},${HY} ${VX+1.5},${HY} 440,390 404,390" fill="${C.yellow}"/>`;
+  for(const bx of [120,724]) for(let k=0;k<7;k++){const u1=(k+.15)/7,u2=(k+.6)/7,y1=HY+222*u1*u1,y2=HY+222*u2*u2;
+    const X=y=>VX+(bx-VX)*(y-HY)/222, W=y=>1+9*(y-HY)/222;
+    o+=`<polygon points="${X(y1)-W(y1)},${y1} ${X(y1)+W(y1)},${y1} ${X(y2)+W(y2)},${y2} ${X(y2)-W(y2)},${y2}" fill="${C.sheet}"/>`;}
+  return o;}
+function city(){return `<g filter="url(#rough)">
+  ${bld(0,96,'#F2C66B',1,-1)}${bld(100,190,'#E79A86',.78,-1)}${bld(194,262,'#9CCFD8',.95,-1)}${bld(266,322,'#F3E3B0',.7,-1)}${bld(326,372,'#C9B7E2',.9,-1)}
+  ${bld(844,742,'#EE9C8A',1.05,1)}${bld(738,650,'#8FD1C5',.8,1)}${bld(646,580,'#F2C66B',.98,1)}${bld(576,522,'#B9D8F0',.72,1)}${bld(518,474,'#F3E3B0',.88,1)}
+  ${tree(250,205,.55)}${tree(150,222,.85)}${tree(604,204,.6)}${tree(716,224,.9)}</g>`;}
+function dash(p){ // p 진행도 0~1
+  const cells=Math.round(p*4), ang=-110+p*150;
+  let c=''; for(let i=0;i<4;i++) c+=`<rect x="${520+i*27}" y="352" width="22" height="22" rx="4" fill="${i<cells?C.green:'none'}" stroke="${C.sheet}" stroke-opacity="${i<cells?0:.5}" stroke-width="2"/>`;
+  let t=''; for(let a=-110;a<=110;a+=27.5){const r=a*Math.PI/180; t+=`<line x1="${422+Math.sin(r)*43}" y1="${378-Math.cos(r)*43}" x2="${422+Math.sin(r)*52}" y2="${378-Math.cos(r)*52}" stroke="${C.sheet}" stroke-width="3" stroke-linecap="round"/>`;}
+  return `<g filter="url(#lift)"><path d="M140 400 Q170 322 300 314 L544 314 Q674 322 704 400 Z" fill="${C.yellow}"/></g>
+   <g filter="url(#rough)"><circle cx="422" cy="378" r="62" fill="${C.deep}"/>${t}
+   <line x1="422" y1="378" x2="${422+Math.sin(ang*Math.PI/180)*46}" y2="${378-Math.cos(ang*Math.PI/180)*46}" stroke="${C.fire}" stroke-width="5" stroke-linecap="round"/><circle cx="422" cy="378" r="7" fill="${C.sheet}"/>
+   <rect x="508" y="326" width="128" height="56" rx="10" fill="${C.deep}"/>${c}
+   <g transform="rotate(-3 300 356)"><rect x="262" y="328" width="76" height="56" rx="6" fill="${C.sheet}"/><rect x="267" y="333" width="66" height="46" rx="3" fill="${C.hill}"/>
+   <path d="M276 372 L290 356 L306 362 L324 340" stroke="${C.sheet}" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+   <path d="M276 372 L290 356 L306 362 L324 340" stroke="${C.green}" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round" pathLength="1" stroke-dasharray="${p} 1"/>
+   <circle cx="324" cy="340" r="4" fill="${C.deep}"/></g></g>
+   <text x="572" y="345" font-size="13" text-anchor="middle" fill="${C.sheet}">이 차의 에너지</text>`;}
+function drive(p,extra=''){const th=40+p*120;
+  return `<rect width="844" height="${HY}" fill="${C.sky}"/>
+   <g filter="url(#rough)"><ellipse cx="150" cy="60" rx="52" ry="14" fill="${C.sheet}"/><ellipse cx="690" cy="44" rx="40" ry="11" fill="${C.sheet}"/>
+   <ellipse cx="${VX}" cy="${HY+4}" rx="${50+p*40}" ry="${16+p*14}" fill="${C.hill2}"/>
+   <use href="#tower" x="${VX-th*.2}" y="${HY-th-6}" width="${th*.4}" height="${th}"/></g>
+   ${road()}${city()}${dash(p)}${extra}`;}
+screen('a1',drive(.12, `<g transform="rotate(90 422 262)">${arrowsLR(422,262,.95,C.sheet)}</g>`+say('앞뒤로 영차영차, 남산타워까지 가요',64)));
+screen('a2',drive(.55));
+screen('a3',`<rect width="844" height="390" fill="${C.sky}"/>
+  <g filter="url(#rough)"><ellipse cx="130" cy="56" rx="52" ry="14" fill="${C.sheet}"/><ellipse cx="640" cy="80" rx="44" ry="12" fill="${C.sheet}"/>
+  <ellipse cx="422" cy="400" rx="560" ry="150" fill="${C.hill}"/><ellipse cx="422" cy="420" rx="380" ry="150" fill="${C.hill2}"/>
+  <use href="#tower" x="352" y="6" width="140" height="350"/>
+  ${tree(250,320,1.5)}${tree(160,350,1.2)}${tree(596,322,1.5)}${tree(690,352,1.2)}</g>
+  <use href="#car" x="350" y="300" width="144" height="83" filter="url(#lift)"/>
+  <g filter="url(#lift)"><rect x="40" y="96" width="290" height="150" rx="22" fill="${C.sheet}"/></g>
+  <text x="185" y="150" font-size="44" text-anchor="middle" fill="${C.deep}">도착!</text>
+  <text x="185" y="190" font-size="19" text-anchor="middle" fill="${C.deep}">석유 2.5리터를 아끼고</text><text x="185" y="216" font-size="19" text-anchor="middle" fill="${C.deep}">소나무 2그루를 심은 셈이에요</text>
+  ${plus(760,48)}${energy(1,1)}`);
+
+/* ================= B 호두과자 (회전) ================= */
+function fireBg(){return `<rect width="844" height="390" fill="${C.fire}"/><g filter="url(#rough)">
+  <path d="M0 390 L0 210 Q40 150 70 220 Q100 110 150 230 Q190 170 220 250 Q270 130 320 240 Q360 180 400 260 Q450 150 500 250 Q540 170 590 240 Q640 120 690 230 Q730 160 770 240 Q810 150 844 220 L844 390 Z" fill="${C.fire2}"/>
+  <path d="M0 390 L0 300 Q50 240 90 310 Q140 230 190 320 Q240 260 290 330 Q350 240 410 330 Q470 260 520 320 Q580 230 640 320 Q700 260 750 320 Q800 250 844 300 L844 390 Z" fill="${C.yellow}" opacity=".85"/>
+  <circle cx="60" cy="90" r="4" fill="${C.yellow}"/><circle cx="790" cy="130" r="5" fill="${C.yellow}"/><circle cx="420" cy="74" r="3" fill="${C.yellow}"/><circle cx="700" cy="60" r="3" fill="${C.yellow}"/><circle cx="170" cy="50" r="3" fill="${C.yellow}"/></g>`;}
+function trays(n,glow){ // n개 완성, glow: 다음 칸이 굽는 중
+  let o=''; const st=k=>k<n?2:(k===n&&glow?1:0);
+  for(let t=0;t<2;t++){const x0=52+t*400; let c='';
+    for(let col=0;col<5;col++) for(let r=0;r<2;r++){const k=col*4+t*2+r; c+=walnut(x0+40+col*65,112+r*64,26,st(k));}
+    o+=`<g filter="url(#lift)"><rect x="${x0}" y="72" width="340" height="144" rx="18" fill="${C.tray}"/><rect x="${x0+158}" y="214" width="24" height="26" fill="#3F5157"/><rect x="${x0+148}" y="238" width="44" height="170" rx="10" fill="${C.red}"/></g><g filter="url(#rough)">${c}</g>`;}
+  return o;}
+function timer(f){return `<g filter="url(#lift)"><rect x="286" y="22" width="300" height="22" rx="11" fill="${C.sheet}"/></g><rect x="290" y="26" width="${292*f}" height="14" rx="7" fill="${C.green}" filter="url(#rough)"/>
+  <g filter="url(#rough)"><circle cx="262" cy="33" r="15" fill="${C.sheet}"/><circle cx="262" cy="33" r="15" fill="none" stroke="${C.deep}" stroke-width="4"/><path d="M262 24 L262 33 L269 37" stroke="${C.deep}" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;}
+function spinHint(cx,cy){return `<g filter="url(#lift)"><path d="M${cx-34} ${cy+6} A34 34 0 1 1 ${cx+8} ${cy+33}" stroke="${C.sheet}" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M${cx+30} ${cy+34} L${cx-2} ${cy+50} L${cx} ${cy+16} Z" fill="${C.sheet}"/></g>`;}
+screen('b1',fireBg()+trays(0,false)+timer(1)+spinHint(422,268)+say('빙글 돌아 호두과자를 구워요',366));
+screen('b2',fireBg()+trays(9,true)+timer(.58));
+screen('b3',fireBg()+trays(20,false)+timer(.3)+`<rect width="844" height="390" fill="#2A1208" opacity=".38"/>
+  <g filter="url(#lift)"><rect x="262" y="116" width="320" height="158" rx="22" fill="${C.sheet}"/></g>
+  <text x="422" y="166" font-size="25" text-anchor="middle" fill="${C.deep}">호두과자 20개를</text><text x="422" y="198" font-size="25" text-anchor="middle" fill="${C.deep}">모두 만들었어요</text>
+  <rect x="366" y="214" width="112" height="42" rx="21" fill="${C.red}" filter="url(#rough)"/><text x="422" y="244" font-size="26" text-anchor="middle" fill="${C.sheet}">42초</text>
+  ${plus(760,48)}${energy(1,1)}`);
+
+/* ================= C 물주기 (위글위글) ================= */
+function farm(stage,jets,basketFull,flying){ // stage 0~3
+  const HZ=150; let o=`<rect width="844" height="${HZ+10}" fill="${C.sky}"/><g filter="url(#rough)">
+   <ellipse cx="110" cy="50" rx="46" ry="12" fill="${C.sheet}"/><ellipse cx="610" cy="34" rx="36" ry="10" fill="${C.sheet}"/>
+   <ellipse cx="200" cy="${HZ+26}" rx="330" ry="62" fill="${C.hill2}"/><ellipse cx="680" cy="${HZ+30}" rx="320" ry="56" fill="${C.hill}"/>
+   <g transform="translate(764 70)"><rect x="-2" y="0" width="4" height="74" fill="${C.sheet}"/><path d="M0 0 L-5 -34 L5 -34 Z M0 0 L32 14 L27 23 Z M0 0 L-32 14 L-27 23 Z" fill="${C.sheet}"/></g>
+   ${tree(92,HZ+6,.9)}${tree(652,HZ+2,1)}</g>`;
+  // 밭고랑
+  const T0=150,T1=694,B0=-420,B1=1264,N=14; let f=`<polygon points="${T0},${HZ} ${T1},${HZ} ${B1},390 ${B0},390" fill="${C.soil}"/>`;
+  for(let i=0;i<N;i+=2){const a=i/N,b=(i+1)/N;
+    f+=`<polygon points="${T0+(T1-T0)*a},${HZ} ${T0+(T1-T0)*b},${HZ} ${B0+(B1-B0)*b},390 ${B0+(B1-B0)*a},390" fill="${C.soil2}"/>`;}
+  o+=`<g filter="url(#rough)">${f}</g>`;
+  // 바구니
+  let bk=''; if(basketFull) bk=`${cabbageHead(392,62,22)}${cabbageHead(446,58,24)}${cornCob(350,70,-28)}${cornCob(488,70,26)}${cabbageHead(420,48,20)}`;
+  o+=`<g filter="url(#lift)">${bk}<path d="M322 74 Q330 66 344 72 L500 72 Q514 66 522 74 Q500 138 422 138 Q344 138 322 74 Z" fill="#E9B44C"/></g>
+   <g filter="url(#rough)" stroke="#C48A2C" stroke-width="3" fill="none"><path d="M336 90 Q422 104 508 90"/><path d="M350 108 Q422 122 494 108"/><path d="M372 124 Q422 132 472 124"/></g>`;
+  // 작물: 멀리 → 가까이
+  const lanes=[{b:60,t:300,fn:corn},{b:422,t:422,fn:cabbage},{b:784,t:544,fn:flower}]; let p='';
+  for(let r=0;r<5;r++){const u=(r+1)/5.6, y=HZ+8+(322-HZ)*u*u, s=.32+.95*u*u;
+    for(const L of lanes){const cx=L.t+(L.b-L.t)*(y-HZ)/(390-HZ); for(const d of [-1,0,1]) p+=L.fn(cx+d*46*s,y,s,stage);}}
+  o+=`<g filter="url(#rough)">${p}</g>`;
+  // 물줄기
+  if(jets){o+=`<g filter="url(#rough)"><path d="M416 322 L410 96 Q422 60 434 96 L428 322 Z" fill="${C.water}"/>
+    <path d="M138 318 Q150 60 300 210" stroke="${C.water}" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M706 318 Q694 60 544 210" stroke="${C.water}" stroke-width="15" fill="none" stroke-linecap="round"/></g>
+    <g fill="${C.sheet}"><circle cx="402" cy="110" r="4"/><circle cx="444" cy="130" r="4"/><circle cx="398" cy="170" r="3"/><circle cx="446" cy="84" r="3"/><circle cx="422" cy="70" r="4"/>
+    <circle cx="170" cy="150" r="4"/><circle cx="222" cy="120" r="4"/><circle cx="280" cy="170" r="4"/><circle cx="310" cy="222" r="3"/><circle cx="196" cy="100" r="3"/>
+    <circle cx="674" cy="150" r="4"/><circle cx="622" cy="120" r="4"/><circle cx="564" cy="170" r="4"/><circle cx="534" cy="222" r="3"/><circle cx="648" cy="100" r="3"/></g>`;}
+  // 분사구 3개
+  for(const x of [138,422,706]) o+=`<g filter="url(#lift)"><rect x="${x-9}" y="330" width="18" height="70" fill="#9FB4C0"/><rect x="${x-14}" y="312" width="28" height="22" rx="6" fill="${C.deep}"/></g>`;
+  if(flying) o+=`<g filter="url(#lift)">${cabbageHead(300,40,22)}${cornCob(250,96,-40)}${cabbageHead(560,52,20)}</g>`;
+  return o;}
+function cabbageHead(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r}" fill="#CBEBA8"/><path d="M${x-r*.5} ${y-r*.5} Q${x} ${y} ${x+r*.2} ${y+r*.7}" stroke="#9ACB7C" stroke-width="3" fill="none"/><path d="M${x+r*.5} ${y-r*.5} Q${x+r*.1} ${y-r*.1} ${x+r*.6} ${y+r*.4}" stroke="#9ACB7C" stroke-width="3" fill="none"/>`;}
+function cornCob(x,y,rot){return `<g transform="rotate(${rot} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="10" ry="26" fill="${C.yellow}"/><path d="M${x-10} ${y+6} Q${x-14} ${y+30} ${x} ${y+28} Q${x+14} ${y+30} ${x+10} ${y+6} Q${x} ${y+16} ${x-10} ${y+6} Z" fill="${C.green}"/></g>`;}
+screen('c1',farm(0,false,false,false)+arrowsLR(422,250,1.1,C.sheet)+say('좌우로 흔들흔들, 밭에 물을 줘요',376));
+screen('c2',farm(2,true,false,false));
+screen('c3',farm(3,true,true,true)+`${plus(760,48)}${energy(1,1)}`);
+</script>
+<script src="bus_screens.js"></script>
+</body>
+</html>

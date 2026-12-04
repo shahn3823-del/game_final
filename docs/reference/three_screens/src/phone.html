@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>휠체어 폰 게이지</title>
+<style>
+html,body{margin:0;height:100%;background:#fff2f8;font-family:"Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;color:#3a2a33}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh}
+.st{font-weight:800;font-size:3.2vh;background:#fff;padding:1.2vh 3vh;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.ring{position:relative;width:62vw;max-width:46vh;aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-size:11vh;font-weight:900;color:#f46aa5}
+.ring .pct small{display:block;font-size:2.6vh;color:#8a6a7a;font-weight:700;text-align:center;margin-top:-3vh}
+.cells{display:flex;gap:2.4vh}
+.cell{width:13vh;height:13vh;border-radius:3vh;border:.6vh solid #f3c6da;display:grid;place-items:center;font-weight:800;font-size:2.2vh;color:#b48aa0;background:#fff}
+.cell.on{background:radial-gradient(circle at 35% 35%,#fff7b0,#ffd23a 60%,#e0a90f);border-color:#e0a90f;color:#5a3b00}
+</style></head><body>
+<div class="wrap">
+  <div class="st">물이퐁퐁 · 휠체어를 돌려요</div>
+  <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#f9dbe8" stroke-width="12"/><circle cx="50" cy="50" r="42" fill="none" stroke="#c6ec5a" stroke-width="12" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="92"/></svg>
+    <div class="pct"><div>65%<small>완성</small></div></div></div>
+  <div class="cells"><div class="cell on">영차영차</div><div class="cell">물이퐁퐁</div></div>
+</div>
+</body></html>

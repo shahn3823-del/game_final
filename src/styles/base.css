@@ -1,0 +1,83 @@
+/* 공통: Jua 글꼴(SIL OFL, public/fonts/), 색, 종이 결 덮개.
+   종이 결은 docs/reference/paper_screens/screens_source.html 의 .screen::after 와 같다. */
+@font-face {
+  font-family: Jua;
+  src: url('/fonts/jua-korean-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Jua;
+  src: url('/fonts/jua-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0F4A34;        /* 글자 짙은 초록 */
+  --paper: #FFFDF6;      /* 종이 흰색 */
+  --mint: #F3FBF1;       /* 연한 바탕 */
+  --pink: #F7A8C0;       /* 똥버스 분홍 */
+  --lime: #B6E36B;       /* 미니 똥버스 연두 테두리 */
+  --yellow: #FFD23F;     /* 에너지 */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .25  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --fiber: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  font-family: Jua, sans-serif;
+  color: var(--ink);
+  background: var(--mint);
+}
+
+/* 종이 결 덮개: 붙인 요소 전체를 덮는다 */
+.paper { position: relative; }
+.paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain), var(--fiber);
+  mix-blend-mode: multiply;
+  opacity: .6;
+  z-index: 1000;
+}
+
+/* 첫 화면(링크 모음) */
+.home { display: grid; place-items: center; padding: 24px; }
+.home main { display: grid; gap: 16px; text-align: center; max-width: 420px; width: 100%; }
+.home h1 { font-size: 44px; font-weight: 400; }
+.home nav { display: grid; gap: 10px; margin-top: 8px; }
+.home a {
+  display: block; padding: 14px 18px; border-radius: 16px;
+  background: var(--ink); color: var(--paper); text-decoration: none; font-size: 20px;
+}
+
+/* 노트북 화면: 1920×1080 무대를 비율 유지로 맞춘다 (크기는 src/screen/stage.js 가 정함) */
+.screen-page { background: #0F2A20; overflow: hidden; }
+.stage {
+  position: absolute; left: 50%; top: 50%;
+  width: 1920px; height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
+  transform-origin: center;
+  overflow: hidden;
+  background: var(--mint);
+}
+.stage .center { position: absolute; inset: 0; display: grid; place-content: center; gap: 24px; text-align: center; }
+.stage .title { font-size: 96px; }
+.stage .sub { font-size: 44px; opacity: .8; }
+
+/* 폰 화면(계기판) */
+.phone { background: var(--pink); min-height: 100%; }
+.phone main {
+  min-height: 100dvh; display: grid; place-content: center; gap: 28px; text-align: center;
+  padding: 24px; border: 10px solid var(--lime);
+}
+.phone .percent { font-size: 30vw; line-height: 1; }
+.phone .slots { display: flex; gap: 20px; justify-content: center; }
+.phone .slot {
+  width: 26vw; height: 26vw; max-width: 160px; max-height: 160px;
+  border-radius: 50%; border: 5px dashed var(--ink); opacity: .5;
+}
+.phone .note { font-size: 20px; }
