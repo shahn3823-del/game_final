@@ -5,7 +5,7 @@ import { preloadAll } from './assets.js';
 import { fitStage } from './stage.js';
 import { createTransport } from '../shared/transport/index.js';
 import { parseState } from '../core/protocol.js';
-import { CONFIG, roomFromUrl } from '../shared/config.js';
+import { CONFIG, roomFromUrl, transportFromUrl } from '../shared/config.js';
 import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
 const params = new URLSearchParams(location.search);
@@ -20,6 +20,7 @@ stage.innerHTML = `
     <div class="sub" id="m-card">카드를 기다리는 중</div>
     <div class="mono" id="m-motion">센서 값 없음</div>
     <div class="mono" id="m-link">폰 연결을 기다리는 중</div>
+    <div class="mono" id="m-tx"></div>
     <div class="mono" id="m-assets">그림을 불러오는 중…</div>
   </div>
   <div class="corner" id="m-stale" hidden>연결 확인 중</div>
@@ -34,7 +35,10 @@ let lost = 0;
 let lastSeq = null;
 const f = (v) => (v == null ? '-' : v.toFixed(1));
 
-const transport = createTransport({ kind: CONFIG.transport, room });
+const txKind = transportFromUrl(location.search, import.meta.env.DEV);
+const TX_TEXT = { connecting: '연결 중', connected: '연결됨', disconnected: '끊김, 다시 연결 중' };
+const transport = createTransport({ kind: txKind, room, mqttUrl: CONFIG.mqttUrl, mqttReconnectMs: CONFIG.mqttReconnectMs });
+transport.onStatus((s) => { $('m-tx').textContent = `전송 ${txKind} · ${TX_TEXT[s] ?? s} · 방 ${room}`; });
 transport.subscribe('state', (raw) => {
   const s = parseState(raw);
   if (!s) return;

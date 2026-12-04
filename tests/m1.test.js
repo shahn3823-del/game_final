@@ -3,6 +3,31 @@ import { makeState, parseState, PROTOCOL_VERSION } from '../src/core/protocol.js
 import { CARD_MAP, lookupCard } from '../src/phone/ble/cards.js';
 import { STATION_OF_CARD } from '../src/shared/stations.js';
 import { createTransport } from '../src/shared/transport/index.js';
+import { transportFromUrl } from '../src/shared/config.js';
+
+// 가짜 중계 서버: 같은 서버에 붙은 클라이언트끼리 토픽이 같으면 전달한다
+function fakeBroker() {
+  const clients = new Set();
+  const connect = (url, opts) => {
+    const handlers = {};
+    const c = {
+      url, opts, topics: new Set(), online: false,
+      on(ev, fn) { handlers[ev] = fn; return c; },
+      emit(ev, ...a) { handlers[ev]?.(...a); },
+      subscribe(t) { c.topics.add(t); },
+      publish(t, text) {
+        const bytes = new TextEncoder().encode(text);
+        clients.forEach((o) => { if (o.online && o.topics.has(t)) o.emit('message', t, bytes); });
+      },
+      end() { c.online = false; clients.delete(c); },
+      up() { c.online = true; c.emit('connect'); },
+      down() { c.online = false; c.topics.clear(); c.emit('close'); },
+    };
+    clients.add(c);
+    return c;
+  };
+  return { connect, clients };
+}
 
 // 가짜 HM-10: 줄을 20바이트씩 끊어서 보낸다
 function fakeBluetooth() {
@@ -95,6 +120,68 @@ describe('상태 메시지 규격', () => {
   });
 });
 
+describe('전송 (mqtt, 가짜 중계 서버)', () => {
+  const make = (broker, room) => createTransport({
+    kind: 'mqtt', room, mqttUrl: 'wss://example.invalid/mqtt', mqttReconnectMs: 2000, connect: broker.connect,
+  });
+
+  it('같은 방끼리만 받고, 토픽은 ddongbus/<방>/state', async () => {
+    const broker = fakeBroker();
+    const phone = make(broker, 'r1');
+    const screen = make(broker, 'r1');
+    const other = make(broker, 'r2');
+    await Promise.all([phone.ready, screen.ready, other.ready]);
+    const got = [];
+    const gotOther = [];
+    screen.subscribe('state', (m) => got.push(m));
+    other.subscribe('state', (m) => gotOther.push(m));
+    broker.clients.forEach((c) => c.up());
+    phone.publish('state', { seq: 1 });
+    expect(got).toEqual([{ seq: 1 }]);
+    expect(gotOther).toEqual([]);
+    const screenClient = [...broker.clients][1];
+    expect([...screenClient.topics]).toEqual(['ddongbus/r1/state']);
+    expect(screenClient.opts.reconnectPeriod).toBe(2000);
+    expect(screenClient.opts.queueQoSZero).toBe(false);
+  });
+
+  it('연결 전과 끊긴 동안 보낸 것은 버리고, 다시 붙으면 구독을 다시 건다', async () => {
+    const broker = fakeBroker();
+    const phone = make(broker, 'r3');
+    const screen = make(broker, 'r3');
+    await Promise.all([phone.ready, screen.ready]);
+    const [pc, sc] = [...broker.clients];
+    const got = [];
+    const status = [];
+    screen.subscribe('state', (m) => got.push(m));
+    screen.onStatus((s) => status.push(s));
+    phone.publish('state', { seq: 1 }); // 아직 연결 전
+    pc.up(); sc.up();
+    phone.publish('state', { seq: 2 });
+    sc.down();                          // 화면 쪽이 끊김
+    phone.publish('state', { seq: 3 });
+    sc.emit('reconnect'); sc.up();      // 다시 붙음
+    phone.publish('state', { seq: 4 });
+    pc.down();                          // 폰 쪽이 끊김
+    phone.publish('state', { seq: 5 });
+    expect(got).toEqual([{ seq: 2 }, { seq: 4 }]);
+    expect(status).toEqual(['connecting', 'connected', 'disconnected', 'connecting', 'connected']);
+  });
+
+  it('JSON 이 아닌 메시지는 버린다', async () => {
+    const broker = fakeBroker();
+    const screen = make(broker, 'r4');
+    await screen.ready;
+    const [sc] = [...broker.clients];
+    const got = [];
+    screen.subscribe('state', (m) => got.push(m));
+    sc.up();
+    sc.publish('ddongbus/r4/state', 'not json');
+    sc.publish('ddongbus/r4/state', '{"seq":9}');
+    expect(got).toEqual([{ seq: 9 }]);
+  });
+});
+
 describe('전송 (local)', () => {
   it('같은 방끼리만 받는다', async () => {
     const phone = createTransport({ kind: 'local', room: 't1' });
@@ -110,6 +197,13 @@ describe('전송 (local)', () => {
     expect(got).toEqual([{ seq: 1 }]);
     expect(gotOther).toEqual([]);
     [phone, screen, other].forEach((t) => t.close());
+  });
+  it('전송 방식 고르기: ?tx= 가 먼저, 없으면 개발은 local, 배포는 mqtt', () => {
+    expect(transportFromUrl('?tx=local', false)).toBe('local');
+    expect(transportFromUrl('?tx=mqtt', true)).toBe('mqtt');
+    expect(transportFromUrl('?tx=nope', false)).toBe('mqtt');
+    expect(transportFromUrl('', true)).toBe('local');
+    expect(transportFromUrl('', false)).toBe('mqtt');
   });
   it('모르는 전송 방식은 오류', () => {
     expect(() => createTransport({ kind: 'nope', room: 'x' })).toThrow();

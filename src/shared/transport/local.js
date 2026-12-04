@@ -14,6 +14,7 @@ export function createLocalTransport(room) {
       subs.get(topic).add(fn);
       return () => subs.get(topic).delete(fn);
     },
+    onStatus(fn) { fn('connected'); return () => {}; },
     close() { ch.close(); },
   };
 }
