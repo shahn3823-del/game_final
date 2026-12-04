@@ -1,0 +1,136 @@
+// 터치 체험판의 게임 흐름. 화면·시계를 직접 쓰지 않는다(지난 시간은 tick 으로 받는다).
+// 같은 입력이면 같은 결과. 실제 기기판(M2)의 판단·문지기는 여기에 없다: 터치는 곧바로 인정한다.
+import { STATION_OF_CARD } from '../shared/stations.js';
+
+// 기준값은 전부 여기에
+export const PLAY = {
+  pumpBoost: 260,        // 영차 1번에 오르는 속도(px/초)
+  speedMax: 1100,        // 최고 속도
+  speedHalfLifeMs: 1200, // 속도가 절반으로 줄어드는 시간
+  driveGoal: 18000,      // 남산타워까지 거리(px). 영차 약 40번
+  jetDeg: 90,            // 이만큼 돌 때마다 물줄기 1번
+  waterGoalDeg: 2880,    // 수확까지 회전량(8바퀴)
+  boltMs: 1200,          // 번개 1개가 날아가는 시간
+  departAfterMs: 500,    // 두 칸이 찬 뒤 출발까지
+  departMs: 2600,        // 출발 장면 길이
+  endResetMs: 30000,     // 끝 화면에서 처음으로 돌아가는 시간
+  hintMs: 10000,         // 진행이 없으면 안내가 다시 뜨는 시간
+  toastMs: 2600,         // 한 줄 알림이 떠 있는 시간
+  fast: { driveGoal: 3000, waterGoalDeg: 720 }, // ?fast=1 일 때 덮어쓰는 값
+};
+
+export function initial() {
+  return {
+    scene: 'bus', phase: 'wait',
+    energy: { yeongcha: false, water: false },
+    y: { p: 0, dist: 0, speed: 0, pumps: 0 },
+    w: { p: 0, deg: 0, jets: 0 },
+    delivered: 0, phaseMs: 0,
+    idleMs: 0, hint: false,
+    toast: null, toastId: 0, toastMs: 0,
+  };
+}
+
+export const energyCount = (s) => Number(s.energy.yeongcha) + Number(s.energy.water);
+
+// 폰 계기판에 보일 %: 지금 장면의 진행도
+export function percent(s) {
+  if (s.scene === 'yeongcha') return Math.round(s.y.p * 100);
+  if (s.scene === 'water') return Math.round(s.w.p * 100);
+  if (s.phase === 'deliver' || s.phase === 'depart' || s.phase === 'end') return s.delivered * 50;
+  return 0;
+}
+
+// 폰 에너지 칸: 전달하면 하나씩 비워진다
+export function phoneSlots(s) {
+  const gone = s.delivered;
+  return [s.energy.yeongcha && gone < 1, s.energy.water && gone < 2];
+}
+
+const say = (s, text) => ({ ...s, toast: text, toastId: s.toastId + 1, toastMs: 0 });
+const active = (s) => ({ ...s, idleMs: 0, hint: false });
+const busy = (s) => s.scene === 'bus' && (s.phase === 'deliver' || s.phase === 'depart');
+
+function onCard(s, n) {
+  const station = STATION_OF_CARD[n];
+  if (!station) return say(s, '모르는 카드예요');
+  if (busy(s)) return s;
+  if (station === 'bus') {
+    if (s.scene === 'bus' && s.phase === 'end') return s;
+    if (energyCount(s) === 2) return active({ ...s, scene: 'bus', phase: 'full', phaseMs: 0, toast: null });
+    return say(active({ ...s, scene: 'bus', phase: 'need', phaseMs: 0 }), '에너지를 더 모아 와!');
+  }
+  if (s.energy[station]) return say(s, '여기는 벌써 했어!');
+  const started = station === 'yeongcha' ? s.y.pumps > 0 : s.w.deg > 0;
+  return active({ ...s, scene: station, phase: started ? 'play' : 'guide', phaseMs: 0, toast: null });
+}
+
+function onPump(s) {
+  if (s.scene === 'water' && s.phase !== 'done') return say(s, '여기서는 빙글빙글 돌려 볼까?');
+  if (s.scene !== 'yeongcha' || s.phase === 'done') return s;
+  const speed = Math.min(PLAY.speedMax, s.y.speed + PLAY.pumpBoost);
+  return active({ ...s, phase: 'play', y: { ...s.y, speed, pumps: s.y.pumps + 1 } });
+}
+
+function onRotate(s, deg) {
+  if (s.scene !== 'water' || s.phase === 'done' || !(deg > 0)) return s;
+  const total = Math.min(PLAY.waterGoalDeg, s.w.deg + deg);
+  const p = total / PLAY.waterGoalDeg;
+  let next = active({ ...s, phase: 'play', w: { deg: total, p, jets: Math.floor(total / PLAY.jetDeg) } });
+  if (p >= 1) next = { ...next, phase: 'done', phaseMs: 0, energy: { ...next.energy, water: true } };
+  return next;
+}
+
+function onPush(s) {
+  if (s.scene !== 'bus' || s.phase !== 'full') return s;
+  return active({ ...s, phase: 'deliver', phaseMs: 0, delivered: 0 });
+}
+
+function onTick(s, dt) {
+  let n = { ...s, phaseMs: s.phaseMs + dt };
+  if (n.toast) {
+    n.toastMs += dt;
+    if (n.toastMs >= PLAY.toastMs) n.toast = null;
+  }
+  // 영차영차: 속도만큼 달리고 서서히 느려진다. 진행은 줄지 않는다
+  if (n.scene === 'yeongcha' && n.phase === 'play') {
+    const dist = Math.min(PLAY.driveGoal, n.y.dist + n.y.speed * dt / 1000);
+    const speed = n.y.speed * 0.5 ** (dt / PLAY.speedHalfLifeMs);
+    n.y = { ...n.y, dist, speed: speed < 1 ? 0 : speed, p: dist / PLAY.driveGoal };
+    if (n.y.p >= 1) n = { ...n, phase: 'done', phaseMs: 0, y: { ...n.y, speed: 0 }, energy: { ...n.energy, yeongcha: true } };
+  }
+  if (n.scene === 'bus') {
+    if (n.phase === 'deliver') {
+      n.delivered = Math.min(2, Math.floor(n.phaseMs / PLAY.boltMs));
+      if (n.phaseMs >= PLAY.boltMs * 2 + PLAY.departAfterMs) n = { ...n, phase: 'depart', phaseMs: 0 };
+    } else if (n.phase === 'depart' && n.phaseMs >= PLAY.departMs) {
+      n = { ...n, phase: 'end', phaseMs: 0 };
+    } else if (n.phase === 'end' && n.phaseMs >= PLAY.endResetMs) {
+      return initial();
+    }
+  }
+  // 10초 동안 진행이 없으면 안내를 다시 띄운다
+  const waiting = n.phase === 'guide' || n.phase === 'play' || n.phase === 'full';
+  if (waiting) {
+    n.idleMs += dt;
+    if (n.idleMs >= PLAY.hintMs) n.hint = true;
+  }
+  return n;
+}
+
+export function reduce(s, ev) {
+  switch (ev.type) {
+    case 'card': return onCard(s, ev.n);
+    case 'pump': return onPump(s);
+    case 'rotate': return onRotate(s, ev.deg);
+    case 'push': return onPush(s);
+    case 'tick': return onTick(s, ev.dt);
+    case 'reset': return initial();
+    default: return s;
+  }
+}
+
+// 아직 안 한 전시(똥버스 화면의 "…도 가 볼까요?")
+export function remaining(s) {
+  return ['yeongcha', 'water'].filter((k) => !s.energy[k]);
+}

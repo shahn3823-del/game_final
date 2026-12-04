@@ -1,0 +1,139 @@
+/* 터치 체험판. 자리는 docs/ASSETS.md 의 1920×1080 좌표 그대로. */
+.play-page { touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+.play-page .stage { touch-action: none; }
+.play-page img { -webkit-user-drag: none; pointer-events: none; }
+@media (orientation: portrait) {
+  .play-page::after { content: "휴대폰을 가로로 돌리면 크게 보여요"; position: fixed; left: 0; right: 0; bottom: 12vh; text-align: center; color: #FFFDF6; font-size: 5vw; }
+}
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.scene > img, .abs { position: absolute; }
+.full { left: 0; top: 0; width: 1920px; height: 1080px; }
+.shake { animation: shake .18s; }
+@keyframes shake { 50% { transform: translateY(5px); } }
+
+/* ── 영차영차 */
+#y-tower { left: 960px; top: 550px; height: 250px; transform: translate(-50%, -100%); }
+#world { position: absolute; inset: 0; perspective: 700px; perspective-origin: 960px 540px; }
+#world * { position: absolute; transform-style: preserve-3d; }
+#world .plane { left: -3040px; width: 8000px; height: 6000px; top: 800px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg); background: #E7DFCB; }
+#world .road { left: -120px; width: 2160px; top: 800px; height: 7000px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg); background: #7C8480; }
+#world .centerline { left: 948px; width: 24px; top: 800px; height: 7000px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg) translateZ(1px); background: #FFD84A; }
+#world .dash { width: 22px; height: 220px; top: 800px; transform-origin: 50% 0; background: #FFFDF6; }
+#world .fac { border-radius: 6px; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .05); }
+#world .fac i { background: #FFFDF6; opacity: .9; border-radius: 4px; }
+#y-dash { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#y-dash > img { position: absolute; left: 210px; top: 768px; width: 1500px; }
+#y-needle { position: absolute; left: 952px; top: 822px; width: 12px; height: 114px; border-radius: 6px; background: #E8532B; transform-origin: 50% 100%; }
+#y-hub { position: absolute; left: 940px; top: 918px; width: 36px; height: 36px; border-radius: 50%; background: #FFFDF6; }
+#y-marker { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #E8532B; border: 5px solid #FFFDF6; }
+#y-energy { position: absolute; left: 1167px; top: 845px; width: 385px; height: 161px; display: grid; place-content: center; gap: 12px; color: #FFFDF6; text-align: center; font-size: 30px; }
+#y-energy .cells { display: flex; gap: 12px; }
+#y-energy .cells b { width: 68px; height: 50px; border-radius: 12px; border: 4px solid #FFFDF6; opacity: .45; }
+#y-energy .cells b.on { background: var(--yellow); border-color: var(--yellow); opacity: 1; }
+#y-arrive { opacity: 0; transition: opacity .5s; }
+#y-arrive.on { opacity: 1; }
+#y-near { left: 960px; top: 900px; height: 820px; transform: translate(-50%, -100%); }
+#y-mini { left: 960px; top: 1040px; width: 360px; transform: translate(-900px, -100%); transition: transform 1.4s cubic-bezier(.2, .8, .3, 1) .3s; }
+#y-arrive.on #y-mini { transform: translate(-50%, -100%); }
+
+/* ── 물이퐁퐁 */
+#w-basket { left: 960px; top: 430px; width: 560px; transform: translate(-50%, -100%); animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 50% { margin-top: -12px; } }
+.crop { position: absolute; transform: translate(-50%, -100%); transform-origin: 50% 100%; }
+.crop.pop { animation: pop .3s; }
+@keyframes pop { from { scale: .8; } to { scale: 1; } }
+#w-jet { left: 686px; top: 146px; height: 620px; opacity: 0; }
+#w-jet.on { animation: jet 1.2s ease-out; }
+@keyframes jet {
+  0% { opacity: 1; clip-path: inset(100% 0 0 0); }
+  30% { opacity: 1; clip-path: inset(0 0 0 0); }
+  80% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+#w-hose { left: 960px; top: 1080px; height: 330px; transform: translate(-50%, -100%); }
+.fly { position: absolute; width: 150px; margin: -75px 0 0 -75px; }
+#w-ring { position: absolute; left: 960px; top: 620px; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; transition: opacity .3s; }
+#w-ring.on { opacity: .9; animation: spin 2.4s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+
+/* ── 똥버스 */
+#b-move { position: absolute; inset: 0; }
+#b-move.go { transform: translateX(1500px); transition: transform 1.5s cubic-bezier(.6, 0, .9, .5) .4s; }
+#b-bus { left: 990px; top: 382px; width: 900px; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { margin-top: -6px; } }
+#b-gauge { left: 1290px; top: 305px; width: 300px; }
+.b-slot { position: absolute; top: 325px; width: 66px; height: 66px; margin-left: -33px; opacity: 0; transition: opacity .2s; }
+.b-slot.on { opacity: 1; animation: pop .3s; }
+#b-lines { left: 660px; top: 560px; width: 300px; opacity: 0; }
+#b-move.go #b-lines { opacity: 1; transition: opacity .3s .4s; }
+#b-sang { left: 40px; top: 620px; width: 440px; height: 440px; transform-origin: 50% 95%;
+  filter: drop-shadow(0 6px 0 rgba(15, 42, 32, .25)) drop-shadow(0 14px 10px rgba(15, 42, 32, .18)); transition: opacity .15s; }
+#b-sang.wave { animation: sway 1.2s ease-in-out infinite; }
+#b-sang.cheer { animation: hop .5s ease-out 2; }
+#b-sang.watch { animation: swell 2s ease-in-out infinite; }
+#b-sang.point { animation: nudge .5s ease-out 1; }
+@keyframes sway { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
+@keyframes hop { 50% { translate: 0 -20px; } }
+@keyframes swell { 50% { scale: 1.03; } }
+@keyframes nudge { 50% { translate: 24px 0; } }
+#b-bubble { position: absolute; left: 430px; top: 600px; max-width: 620px; padding: 22px 34px; border-radius: 36px 36px 36px 8px;
+  background: var(--paper); font-size: 46px; box-shadow: 0 6px 0 rgba(15, 42, 32, .18); }
+.b-orb { position: absolute; top: 380px; width: 170px; height: 170px; margin-left: -85px; transition: opacity .3s, scale .3s; }
+.b-orb.gone { opacity: 0; scale: .5; }
+.bolt { position: absolute; width: 70px; margin: -56px 0 0 -35px; }
+#b-end { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; background: var(--mint); text-align: center; }
+#b-end h2 { font-size: 100px; font-weight: 400; }
+#b-end .got { display: flex; gap: 50px; }
+#b-end .got div { display: grid; justify-items: center; gap: 10px; font-size: 40px; }
+#b-end .got img { position: static; width: 230px; }
+#b-end button { font: inherit; font-size: 44px; padding: 20px 50px; border: 0; border-radius: 40px; background: var(--ink); color: var(--paper); }
+
+/* ── 화면 위 표시(전 장면 공통) */
+.hud { position: absolute; inset: 0; pointer-events: none; z-index: 500; }
+.hud button { pointer-events: auto; }
+.cards { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center;
+  padding: 12px 18px; border-radius: 32px; background: rgba(255, 253, 246, .88); box-shadow: 0 6px 0 rgba(15, 42, 32, .15); }
+.cards span { font-size: 26px; opacity: .7; }
+.cards button { font: inherit; font-size: 30px; padding: 12px 24px; border: 4px solid var(--ink); border-radius: 20px; background: var(--paper); color: var(--ink); }
+.cards button.here { background: var(--ink); color: var(--paper); }
+.cards button.done { border-style: dashed; opacity: .6; }
+.cards button.next { animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 10px rgba(255, 210, 63, .9); } }
+
+/* 휠체어 폰(계기판) 축소판: %와 에너지 2칸만 */
+.gauge { position: absolute; left: 24px; top: 22px; width: 250px; padding: 14px 14px 16px; border-radius: 34px; background: var(--pink);
+  border: 8px solid var(--lime); text-align: center; display: grid; gap: 6px; justify-items: center; box-shadow: 0 6px 0 rgba(15, 42, 32, .18); }
+.gauge small { font-size: 20px; opacity: .75; }
+.gauge .ring { width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--ink) calc(var(--p, 0) * 1%), rgba(255, 253, 246, .6) 0); }
+.gauge .ring b { width: 100px; height: 100px; border-radius: 50%; background: var(--pink); display: grid; place-items: center; font-size: 38px; font-weight: 400; }
+.gauge .slots { display: flex; gap: 12px; }
+.gauge .slots i { width: 54px; height: 54px; border-radius: 50%; border: 4px dashed var(--ink); opacity: .5; background-size: cover; }
+.gauge .slots i.on { border: 0; opacity: 1; }
+.gauge.go .slots i.on { animation: twinkle .8s ease-in-out infinite; }
+@keyframes twinkle { 50% { scale: 1.15; } }
+.gauge em { font-style: normal; font-size: 22px; min-height: 26px; }
+
+.guide { position: absolute; left: 50%; top: 250px; transform: translateX(-50%); display: flex; align-items: center; gap: 24px;
+  padding: 22px 44px; border-radius: 60px; background: var(--paper); font-size: 52px; white-space: nowrap;
+  box-shadow: 0 8px 0 rgba(15, 42, 32, .18); opacity: 0; transition: opacity .3s; }
+.guide.on { opacity: 1; }
+.guide svg { width: 80px; height: 80px; flex: none; }
+.guide.on svg.ud { animation: ud .9s ease-in-out infinite; }
+.guide.on svg.rt { animation: rt .9s ease-in-out infinite; }
+.guide.on svg.sp { animation: spin 1.6s linear infinite; }
+@keyframes ud { 50% { translate: 0 -12px; } }
+@keyframes rt { 50% { translate: 14px 0; } }
+
+.toast { position: absolute; left: 50%; top: 400px; transform: translateX(-50%); padding: 18px 40px; border-radius: 50px;
+  background: var(--ink); color: var(--paper); font-size: 46px; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+.toast.on { opacity: 1; }
+
+.won { position: absolute; left: 1450px; top: 150px; transform: translateX(-50%); display: grid; justify-items: center; gap: 14px;
+  padding: 30px 60px 36px; border-radius: 48px; background: var(--paper); text-align: center; white-space: nowrap; width: max-content;
+  box-shadow: 0 10px 0 rgba(15, 42, 32, .18); opacity: 0; scale: .8; transition: opacity .2s, scale .2s; }
+.won.on { opacity: 1; scale: 1; transition: opacity .4s 1.6s, scale .4s 1.6s; }
+.won h2 { font-size: 76px; font-weight: 400; }
+.won .plus { display: flex; align-items: center; gap: 18px; font-size: 60px; }
+.won .plus img { position: static; width: 110px; }
+.won p { font-size: 42px; opacity: .8; }
