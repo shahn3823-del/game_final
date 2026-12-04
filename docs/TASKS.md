@@ -4,10 +4,10 @@
 
 ## M0 뼈대
 - [x] Vite 프로젝트(`package.json`, `vite.config.js`의 `base`를 저장소 이름에 맞춤), `index.html` → `/phone/`, `/screen/` 링크 — `npm run build` 통과(12/4)
-- [x] `public/img/`(이미 있음), `src/screen/assets.js`(이미 있음) 연결, `preloadAll()` — 시험이 그림 42개 경로가 실제 파일인지 확인
+- [x] `public/img/`(이미 있음), `src/screen/assets.js`(이미 있음) 연결, `preloadAll()` — 시험이 그림 43개 경로가 실제 파일인지 확인
 - [x] Jua 글꼴(`public/fonts/`, SIL OFL), 종이 결 덮개 CSS(`docs/reference/paper_screens/screens_source.html`의 `.screen::after`) — `src/styles/base.css`
 - [x] Vitest 시험(`tests/smoke.test.js`, 2개 통과)
-- [~] GitHub Pages 배포(`.github/workflows/deploy.yml`) — 작성함, 저장소에 올린 뒤 확인
+- [x] GitHub Pages 배포(`.github/workflows/deploy.yml`) — https://shahn3823-del.github.io/game_final/ , 노트북 크롬에서 `/phone/`, `/screen/` 열림 확인(12/4)
 - [사람] 폰 크롬에서 `/phone/` 열림
 
 ## M1 연결 검증
