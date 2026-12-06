@@ -7,6 +7,9 @@ export const CONFIG = {
   mqttReconnectMs: 2000,    // 중계 서버가 끊겼을 때 다시 연결을 시도하는 간격
   publishHz: 10,            // 폰 → 화면 상태 전송 횟수(초당)
   staleMs: 2000,            // 이 시간 동안 메시지가 없으면 화면에 "연결 확인 중"
+  smoothMaxMs: 400,         // 화면이 메시지 사이를 이어 그리는 최대 시간(이보다 오래 안 오면 멈춤)
+  logMaxRows: 50000,        // loop_log 를 폰에 쌓아 두는 최대 줄 수(0.5초에 한 줄, 약 7시간)
+  tickMs: 50,              // 폰이 게임 시간을 흘리는 간격
   bleRetryMs: 2000,         // 카드 리더가 끊겼을 때 다시 연결을 시도하는 간격
   phoneRenderMs: 250,       // 폰 상태 글자를 고치는 간격
 };

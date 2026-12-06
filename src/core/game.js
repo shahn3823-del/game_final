@@ -1,21 +1,25 @@
-// 터치 체험판의 게임 흐름. 화면·시계를 직접 쓰지 않는다(지난 시간은 tick 으로 받는다).
-// 같은 입력이면 같은 결과. 실제 기기판(M2)의 판단·문지기는 여기에 없다: 터치는 곧바로 인정한다.
+// 게임 상태 기계. 화면·시계를 직접 쓰지 않는다(지난 시간은 tick 으로 받는다). 같은 입력이면 같은 결과.
+// 여기 들어오는 pump / rotate 는 "이미 인정된" 동작이다. 인정할지 말지는 gate.js 가 정한다
+// (터치 체험판은 문지기 없이 곧바로 넣는다).
+// 폰이 이 상태를 통째로 화면에 보내고, 화면은 그대로 그린다.
 import { STATION_OF_CARD } from '../shared/stations.js';
 
 // 기준값은 전부 여기에
-export const PLAY = {
+export const GAME = {
   pumpBoost: 260,        // 영차 1번에 오르는 속도(px/초)
   speedMax: 1100,        // 최고 속도
   speedHalfLifeMs: 1200, // 속도가 절반으로 줄어드는 시간
   driveGoal: 18000,      // 남산타워까지 거리(px). 영차 약 40번
   jetDeg: 90,            // 이만큼 돌 때마다 물줄기 1번
-  waterGoalDeg: 2880,    // 수확까지 회전량(8바퀴)
+  waterGoalDeg: 1800,    // 수확까지 회전량(다섯 바퀴, 시작값. 실제 의자에서 조정)
+  pushPumps: 2,          // 똥버스 앞에서 이만큼 밀면 전달 시작
   boltMs: 1200,          // 번개 1개가 날아가는 시간
   departAfterMs: 500,    // 두 칸이 찬 뒤 출발까지
   departMs: 2600,        // 출발 장면 길이
   endResetMs: 30000,     // 끝 화면에서 처음으로 돌아가는 시간
   hintMs: 10000,         // 진행이 없으면 안내가 다시 뜨는 시간
   toastMs: 2600,         // 한 줄 알림이 떠 있는 시간
+  touch: { waterGoalDeg: 2880 },                // 터치 체험판에서 덮어쓰는 값(손가락은 빨리 돈다)
   fast: { driveGoal: 3000, waterGoalDeg: 720 }, // ?fast=1 일 때 덮어쓰는 값
 };
 
@@ -25,7 +29,7 @@ export function initial() {
     energy: { yeongcha: false, water: false },
     y: { p: 0, dist: 0, speed: 0, pumps: 0 },
     w: { p: 0, deg: 0, jets: 0 },
-    delivered: 0, phaseMs: 0,
+    delivered: 0, phaseMs: 0, pushes: 0,
     idleMs: 0, hint: false,
     toast: null, toastId: 0, toastMs: 0,
   };
@@ -67,16 +71,21 @@ function onCard(s, n) {
 
 function onPump(s) {
   if (s.scene === 'water' && s.phase !== 'done') return say(s, '여기서는 빙글빙글 돌려 볼까?');
+  // 똥버스 앞에서 미는 것은 전달 시작
+  if (s.scene === 'bus' && s.phase === 'full') {
+    const pushes = s.pushes + 1;
+    return pushes >= GAME.pushPumps ? onPush({ ...s, pushes: 0 }) : active({ ...s, pushes });
+  }
   if (s.scene !== 'yeongcha' || s.phase === 'done') return s;
-  const speed = Math.min(PLAY.speedMax, s.y.speed + PLAY.pumpBoost);
+  const speed = Math.min(GAME.speedMax, s.y.speed + GAME.pumpBoost);
   return active({ ...s, phase: 'play', y: { ...s.y, speed, pumps: s.y.pumps + 1 } });
 }
 
 function onRotate(s, deg) {
   if (s.scene !== 'water' || s.phase === 'done' || !(deg > 0)) return s;
-  const total = Math.min(PLAY.waterGoalDeg, s.w.deg + deg);
-  const p = total / PLAY.waterGoalDeg;
-  let next = active({ ...s, phase: 'play', w: { deg: total, p, jets: Math.floor(total / PLAY.jetDeg) } });
+  const total = Math.min(GAME.waterGoalDeg, s.w.deg + deg);
+  const p = total / GAME.waterGoalDeg;
+  let next = active({ ...s, phase: 'play', w: { deg: total, p, jets: Math.floor(total / GAME.jetDeg) } });
   if (p >= 1) next = { ...next, phase: 'done', phaseMs: 0, energy: { ...next.energy, water: true } };
   return next;
 }
@@ -90,22 +99,22 @@ function onTick(s, dt) {
   let n = { ...s, phaseMs: s.phaseMs + dt };
   if (n.toast) {
     n.toastMs += dt;
-    if (n.toastMs >= PLAY.toastMs) n.toast = null;
+    if (n.toastMs >= GAME.toastMs) n.toast = null;
   }
   // 영차영차: 속도만큼 달리고 서서히 느려진다. 진행은 줄지 않는다
   if (n.scene === 'yeongcha' && n.phase === 'play') {
-    const dist = Math.min(PLAY.driveGoal, n.y.dist + n.y.speed * dt / 1000);
-    const speed = n.y.speed * 0.5 ** (dt / PLAY.speedHalfLifeMs);
-    n.y = { ...n.y, dist, speed: speed < 1 ? 0 : speed, p: dist / PLAY.driveGoal };
+    const dist = Math.min(GAME.driveGoal, n.y.dist + n.y.speed * dt / 1000);
+    const speed = n.y.speed * 0.5 ** (dt / GAME.speedHalfLifeMs);
+    n.y = { ...n.y, dist, speed: speed < 1 ? 0 : speed, p: dist / GAME.driveGoal };
     if (n.y.p >= 1) n = { ...n, phase: 'done', phaseMs: 0, y: { ...n.y, speed: 0 }, energy: { ...n.energy, yeongcha: true } };
   }
   if (n.scene === 'bus') {
     if (n.phase === 'deliver') {
-      n.delivered = Math.min(2, Math.floor(n.phaseMs / PLAY.boltMs));
-      if (n.phaseMs >= PLAY.boltMs * 2 + PLAY.departAfterMs) n = { ...n, phase: 'depart', phaseMs: 0 };
-    } else if (n.phase === 'depart' && n.phaseMs >= PLAY.departMs) {
+      n.delivered = Math.min(2, Math.floor(n.phaseMs / GAME.boltMs));
+      if (n.phaseMs >= GAME.boltMs * 2 + GAME.departAfterMs) n = { ...n, phase: 'depart', phaseMs: 0 };
+    } else if (n.phase === 'depart' && n.phaseMs >= GAME.departMs) {
       n = { ...n, phase: 'end', phaseMs: 0 };
-    } else if (n.phase === 'end' && n.phaseMs >= PLAY.endResetMs) {
+    } else if (n.phase === 'end' && n.phaseMs >= GAME.endResetMs) {
       return initial();
     }
   }
@@ -113,9 +122,28 @@ function onTick(s, dt) {
   const waiting = n.phase === 'guide' || n.phase === 'play' || n.phase === 'full';
   if (waiting) {
     n.idleMs += dt;
-    if (n.idleMs >= PLAY.hintMs) n.hint = true;
+    if (n.idleMs >= GAME.hintMs) n.hint = true;
   }
   return n;
+}
+
+// 비상 통과(조원용): 지금 하는 것을 끝낸 것으로 친다
+function onSkip(s) {
+  if (s.scene === 'yeongcha' && s.phase !== 'done') {
+    return { ...s, phase: 'done', phaseMs: 0, y: { ...s.y, p: 1, dist: GAME.driveGoal, speed: 0 }, energy: { ...s.energy, yeongcha: true } };
+  }
+  if (s.scene === 'water' && s.phase !== 'done') {
+    return { ...s, phase: 'done', phaseMs: 0, w: { p: 1, deg: GAME.waterGoalDeg, jets: Math.floor(GAME.waterGoalDeg / GAME.jetDeg) }, energy: { ...s.energy, water: true } };
+  }
+  return onPush(s);
+}
+
+// 지금 요청하는 동작(문지기가 무엇을 기다릴지). 없으면 null
+export function cueOf(s) {
+  if (s.scene === 'yeongcha' && s.phase !== 'done') return 'pump';
+  if (s.scene === 'water' && s.phase !== 'done') return 'spin';
+  if (s.scene === 'bus' && s.phase === 'full') return 'pump';
+  return null;
 }
 
 export function reduce(s, ev) {
@@ -125,6 +153,7 @@ export function reduce(s, ev) {
     case 'rotate': return onRotate(s, ev.deg);
     case 'push': return onPush(s);
     case 'tick': return onTick(s, ev.dt);
+    case 'skip': return onSkip(s);
     case 'reset': return initial();
     default: return s;
   }

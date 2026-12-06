@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLAY, initial, reduce, percent, phoneSlots, energyCount, remaining } from '../src/play/game.js';
+import { GAME, initial, reduce, percent, phoneSlots, energyCount, remaining } from '../src/core/game.js';
 
 const run = (s, ...evs) => evs.reduce(reduce, s);
 const ticks = (s, ms, step = 50) => { for (let t = 0; t < ms; t += step) s = reduce(s, { type: 'tick', dt: step }); return s; };
@@ -49,7 +49,7 @@ describe('터치 체험판 흐름', () => {
     let s = run(initial(), card(3), { type: 'rotate', deg: 200 });
     expect([s.phase, s.w.jets]).toEqual(['play', 2]);
     s = water(s);
-    expect([s.phase, s.energy.water, s.w.jets]).toEqual(['done', true, PLAY.waterGoalDeg / PLAY.jetDeg]);
+    expect([s.phase, s.energy.water, s.w.jets]).toEqual(['done', true, GAME.waterGoalDeg / GAME.jetDeg]);
   });
 
   it('다른 동작은 막지 않고 다시 알려 준다', () => {
@@ -83,17 +83,17 @@ describe('터치 체험판 흐름', () => {
     expect(phoneSlots(s)).toEqual([true, true]);
     s = reduce(s, { type: 'push' });
     expect(s.phase).toBe('deliver');
-    s = ticks(s, PLAY.boltMs + 50);
+    s = ticks(s, GAME.boltMs + 50);
     expect([s.delivered, percent(s)]).toEqual([1, 50]);
     expect(phoneSlots(s)).toEqual([false, true]);
     s = reduce(s, card(1)); // 전달 중에는 카드를 무시
     expect(s.scene).toBe('bus');
-    s = ticks(s, PLAY.boltMs + PLAY.departAfterMs);
+    s = ticks(s, GAME.boltMs + GAME.departAfterMs);
     expect([s.phase, s.delivered]).toEqual(['depart', 2]);
     expect(phoneSlots(s)).toEqual([false, false]);
-    s = ticks(s, PLAY.departMs);
+    s = ticks(s, GAME.departMs);
     expect(s.phase).toBe('end');
-    s = ticks(s, PLAY.endResetMs);
+    s = ticks(s, GAME.endResetMs);
     expect([s.scene, s.phase, energyCount(s), s.delivered, s.y.dist, s.w.deg]).toEqual(['bus', 'wait', 0, 0, 0, 0]);
   });
 
@@ -104,7 +104,7 @@ describe('터치 체험판 흐름', () => {
 
   it('10초 동안 진행이 없으면 안내가 다시 뜨고, 움직이면 사라진다', () => {
     let s = run(initial(), card(1), { type: 'pump' });
-    s = ticks(s, PLAY.hintMs + 100);
+    s = ticks(s, GAME.hintMs + 100);
     expect(s.hint).toBe(true);
     s = reduce(s, { type: 'pump' });
     expect(s.hint).toBe(false);

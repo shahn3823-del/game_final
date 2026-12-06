@@ -4,6 +4,7 @@ import { CARD_MAP, lookupCard } from '../src/phone/ble/cards.js';
 import { STATION_OF_CARD } from '../src/shared/stations.js';
 import { createTransport } from '../src/shared/transport/index.js';
 import { transportFromUrl } from '../src/shared/config.js';
+import { initial } from '../src/core/game.js';
 
 // 가짜 중계 서버: 같은 서버에 붙은 클라이언트끼리 토픽이 같으면 전달한다
 function fakeBroker() {
@@ -103,20 +104,23 @@ describe('카드 표', () => {
 });
 
 describe('상태 메시지 규격', () => {
-  const link = { ble: 'connected', bleDrops: 0, sensorHz: 60 };
-  it('만든 메시지는 검사를 통과한다', () => {
-    const s = makeState({ seq: 7, t: 1000, card: { uid: 'A1 3C 4E 07', n: 1, count: 1 }, link });
+  const link = { ble: 'connected', bleDrops: 0, sensorHz: 60, gate: 'closed' };
+  const game = initial();
+  it('만든 메시지는 JSON 으로 오가도 검사를 통과한다(게임 상태 포함)', () => {
+    const s = makeState({ seq: 7, t: 1000, game, card: { uid: 'A1 3C 4E 07', n: 1, count: 1 }, link });
     expect(s.v).toBe(PROTOCOL_VERSION);
     expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
   it('같은 입력이면 같은 결과', () => {
-    expect(makeState({ seq: 1, t: 5, link })).toEqual(makeState({ seq: 1, t: 5, link }));
+    expect(makeState({ seq: 1, t: 5, game, link })).toEqual(makeState({ seq: 1, t: 5, game, link }));
   });
   it('규격에 안 맞으면 null', () => {
+    const v = PROTOCOL_VERSION;
     expect(parseState(null)).toBeNull();
-    expect(parseState({ v: 99, seq: 1, t: 1, card: null, link })).toBeNull();
-    expect(parseState({ v: 1, seq: 'x', t: 1, card: null, link })).toBeNull();
-    expect(parseState({ v: 1, seq: 1, t: 1, card: { uid: 5 }, link })).toBeNull();
+    expect(parseState({ v: 99, seq: 1, t: 1, game, card: null, link })).toBeNull();
+    expect(parseState({ v, seq: 'x', t: 1, game, card: null, link })).toBeNull();
+    expect(parseState({ v, seq: 1, t: 1, game, card: { uid: 5 }, link })).toBeNull();
+    expect(parseState({ v, seq: 1, t: 1, card: null, link })).toBeNull();
   });
 });
 

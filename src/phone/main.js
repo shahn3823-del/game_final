@@ -1,13 +1,18 @@
-// 폰 = 두뇌 + 계기판. 게임 화면·캐릭터를 넣지 않는다.
-// M1 연결 검증: 센서 + 카드 리더 + 화면 전송을 한 페이지에서 동시에 돌리고, 상태를 글자로 보여 준다.
+// 폰 = 두뇌 + 계기판. 게임 화면·캐릭터를 넣지 않는다(진행 %, 에너지 2칸, 진동뿐).
+// 센서 → 세기(counters) → 문지기(gate) → 게임 상태(game) → 화면 전송. 카드(RFID)는 전시를 시작한다.
 // 센서 모듈과 블루투스 모듈은 서로를 모른다. 여기서만 둘을 묶는다.
 import '../styles/base.css';
+import './phone.css';
+import { ASSETS } from '../screen/assets.js';
 import { RFID } from './ble/rfid_module.js';
 import { lookupCard } from './ble/cards.js';
 import { startMotion, motionSupported } from './sensors/motion.js';
 import { keepAwake } from './wakelock.js';
 import { createTransport } from '../shared/transport/index.js';
 import { makeState } from '../core/protocol.js';
+import { GAME, initial, reduce, percent, phoneSlots, energyCount, cueOf } from '../core/game.js';
+import { createCounters } from '../core/counters.js';
+import { GATE, createGate, LOG_COLUMNS, logRow } from '../core/gate.js';
 import { CONFIG, roomFromUrl, transportFromUrl } from '../shared/config.js';
 import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
@@ -16,45 +21,70 @@ const sim = params.get('sim') === '1';
 const room = roomFromUrl(location.search);
 const txKind = transportFromUrl(location.search, import.meta.env.DEV);
 const transport = createTransport({ kind: txKind, room, mqttUrl: CONFIG.mqttUrl, mqttReconnectMs: CONFIG.mqttReconnectMs });
+const session = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 
 const st = {
-  tx: 'connecting',
-  seq: 0, sent: 0,
+  tx: 'connecting', seq: 0, sent: 0,
   card: null, cardCount: 0,
-  sample: null, sampleCount: 0, samplesThisSecond: 0, sensorHz: 0, sensor: 'off',
+  sample: null, samplesThisSecond: 0, sensorHz: 0, sensor: 'off', tOffset: null,
   ble: 'off', bleDrops: 0,
-  awake: false,
-  startedAt: Date.now(),
+  awake: false, startedAt: Date.now(),
+  judge: null, degBuzz: 0,
+  log: [],
 };
 transport.onStatus((s) => { st.tx = s; });
 
+let game = initial();
+const dispatch = (ev) => { game = reduce(game, ev); };
+const counters = createCounters();
+const gate = createGate();
+
 document.getElementById('app').innerHTML = `
-  <div class="percent">0%</div>
+  <div class="ring" id="ring"><b id="g-pct">0%</b></div>
   <div class="slots"><div class="slot"></div><div class="slot"></div></div>
+  <p class="note" id="g-msg"></p>
   <div class="setup">
     <button id="btn-sensor">센서 허용</button>
     <button id="btn-ble">카드 리더 연결</button>
-    ${sim ? '<div class="simrow"><button data-sim="A1 3C 4E 07">카드 1</button><button data-sim="75 07 43 07">카드 2</button><button data-sim="D9 35 49 07">카드 3</button><button data-sim="00 11 22 33">모르는 카드</button></div>' : ''}
   </div>
-  <dl class="status">
-    <dt>센서</dt><dd id="s-sensor">꺼짐</dd>
-    <dt>카드 리더</dt><dd id="s-ble">꺼짐</dd>
-    <dt>마지막 카드</dt><dd id="s-card">없음</dd>
-    <dt>화면 전송</dt><dd id="s-tx">-</dd>
-    <dt>켜진 시간</dt><dd id="s-up">-</dd>
-  </dl>
-  <p class="note" id="s-msg"></p>
+  <details class="staff"${sim ? ' open' : ''}>
+    <summary>조원용</summary>
+    <div class="simrow">
+      <button data-card="1">카드 1 영차영차</button><button data-card="3">카드 3 물이퐁퐁</button>
+      <button data-card="2">카드 2 똥버스</button><button id="btn-skip">비상 통과</button>
+      <button id="btn-reset">처음으로</button><button id="btn-log">기록 내려받기</button>
+      ${sim ? '<button id="sim-pump">(sim) 영차 1번</button><button id="sim-spin">(sim) 회전 90°</button>' : ''}
+    </div>
+    <dl class="status">
+      <dt>센서</dt><dd id="s-sensor">꺼짐</dd>
+      <dt>문지기</dt><dd id="s-gate">-</dd>
+      <dt>카드 리더</dt><dd id="s-ble">꺼짐</dd>
+      <dt>마지막 카드</dt><dd id="s-card">없음</dd>
+      <dt>화면 전송</dt><dd id="s-tx">-</dd>
+      <dt>켜진 시간</dt><dd id="s-up">-</dd>
+    </dl>
+  </details>
+  <p class="note small" id="s-msg"></p>
 `;
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('s-msg').textContent = text; };
 
 // ── 센서 (버튼 클릭 안에서만 허용 요청)
+function onSample(sample) {
+  st.sample = sample; st.samplesThisSecond += 1; st.sensor = 'on';
+  // 문지기는 폰 시계(performance.now)로 본다. 센서 시각과의 차이는 첫 샘플에서 한 번 잰다. 센서 값은 그대로
+  if (st.tOffset == null) st.tOffset = performance.now() - sample.t_ms;
+  const c = counters(sample);
+  gate.observe(sample.t_ms + st.tOffset, c);
+  // 동작이 읽힌 순간의 진동은 문지기와 무관하게 바로
+  if (c.pumps) navigator.vibrate?.(30);
+  st.degBuzz += c.deg;
+  if (st.degBuzz >= GAME.jetDeg) { st.degBuzz -= GAME.jetDeg; navigator.vibrate?.(30); }
+}
 $('btn-sensor').addEventListener('click', async () => {
   try {
-    await startMotion((sample) => {
-      st.sample = sample; st.sampleCount += 1; st.samplesThisSecond += 1; st.sensor = 'on';
-    });
-    st.sensor = st.sensor === 'on' ? 'on' : 'waiting';
+    await startMotion(onSample);
+    if (st.sensor !== 'on') st.sensor = 'waiting';
     keepAwake((on) => { st.awake = on; });
     $('btn-sensor').disabled = true;
   } catch (err) { say(err.message); }
@@ -66,6 +96,7 @@ function onCard(uid) {
   st.cardCount += 1;
   st.card = { ...lookupCard(uid), count: st.cardCount };
   navigator.vibrate?.(60);
+  if (st.card.n) dispatch({ type: 'card', n: st.card.n }); // 등록 안 된 카드는 조원용 표에만 보인다
 }
 RFID.onUid(onCard);
 
@@ -79,38 +110,88 @@ function retryBle() {
 }
 RFID.onState((state) => {
   st.ble = state;
-  if (state === 'disconnected') { st.bleDrops += 1; retryBle(); }
+  if (state === 'disconnected') { st.bleDrops += 1; retryBle(); } // 게임은 계속한다
 });
-
 $('btn-ble').addEventListener('click', async () => {
   if (!RFID.supported) { say('이 브라우저는 블루투스를 못 써요 (안드로이드 크롬 + HTTPS)'); return; }
-  try { await RFID.connect(); say(''); } catch (err) { say(`카드 리더 연결 실패: ${err.message}`); }
+  try { await RFID.connect(); say(''); $('btn-ble').disabled = true; } catch (err) { say(`카드 리더 연결 실패: ${err.message}`); }
 });
 
-// 카드 대신 시작(sim): 실제 리더와 같은 길(onCard)로 들어간다
-document.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', () => onCard(b.dataset.sim)));
+// ── 조원용: 카드 대신 시작, 비상 통과, 처음으로, 기록
+const CARD_UID = { 1: 'A1 3C 4E 07', 2: '75 07 43 07', 3: 'D9 35 49 07' };
+document.querySelectorAll('[data-card]').forEach((b) => b.addEventListener('click', () => onCard(CARD_UID[b.dataset.card])));
+$('btn-skip').addEventListener('click', () => dispatch({ type: 'skip' }));
+$('btn-reset').addEventListener('click', () => { if (confirm('처음으로 돌아갈까요?')) dispatch({ type: 'reset' }); });
+$('btn-log').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([`${LOG_COLUMNS.join(',')}\n${st.log.join('\n')}\n`], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `loop_log_${session}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+// sim: 문지기를 거치지 않고 곧바로 인정한다(노트북에서 흐름만 볼 때)
+$('sim-pump')?.addEventListener('click', () => dispatch({ type: 'pump' }));
+$('sim-spin')?.addEventListener('click', () => dispatch({ type: 'rotate', deg: 90 }));
 
-// ── 화면 전송: 상태 전체를 일정 간격으로
+// ── 판단: judgeMs 마다 문지기에 묻고, 인정된 만큼만 게임에 넣는다. 한 번에 loop_log 한 줄
+setInterval(() => {
+  const t0 = performance.now();
+  const cue = cueOf(game);
+  const j = gate.judge(t0, cue, null); // 모델은 라벨 확인 전이라 없다(gate.model = off → 규칙)
+  if (j.credited > 0) {
+    if (cue === 'pump') for (let i = 0; i < j.credited; i++) dispatch({ type: 'pump' });
+    else dispatch({ type: 'rotate', deg: j.credited });
+  }
+  st.judge = j;
+  if (st.log.length < CONFIG.logMaxRows) {
+    st.log.push(logRow({ t: Date.now() - st.startedAt, session, exhibit: game.scene, state: game.phase, j, progress: percent(game) / 100, procMs: performance.now() - t0, ble: st.ble }));
+  }
+}, GATE.judgeMs);
+
+// ── 게임 시간
+let lastTick = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  dispatch({ type: 'tick', dt: Math.min(250, now - lastTick) });
+  lastTick = now;
+}, CONFIG.tickMs);
+
+// ── 화면 전송: 게임 상태 전체를 일정 간격으로
 setInterval(() => {
   st.seq += 1;
   if (st.tx === 'connected') st.sent += 1;
   transport.publish('state', makeState({
-    seq: st.seq, t: Date.now(), card: st.card, motion: st.sample,
-    link: { ble: st.ble, bleDrops: st.bleDrops, sensorHz: st.sensorHz },
+    seq: st.seq, t: Date.now(), game, card: st.card,
+    link: { ble: st.ble, bleDrops: st.bleDrops, sensorHz: st.sensorHz, gate: st.judge?.open ? 'open' : 'closed' },
   }));
 }, 1000 / CONFIG.publishHz);
 
 setInterval(() => { st.sensorHz = st.samplesThisSecond; st.samplesThisSecond = 0; }, 1000);
 
-// ── 상태 글자
+// ── 계기판과 상태 글자
 const f = (v) => (v == null ? '-' : v.toFixed(1));
 const TX_TEXT = { connecting: '연결 중', connected: '연결됨', disconnected: '끊김, 다시 연결 중' };
-const BLE_TEXT ={ off: '꺼짐', connected: '연결됨', disconnected: '끊김, 다시 연결 중' };
+const BLE_TEXT = { off: '꺼짐', connected: '연결됨', disconnected: '끊김, 다시 연결 중' };
+const slotEls = document.querySelectorAll('.slot');
 setInterval(() => {
+  const pct = percent(game);
+  $('g-pct').textContent = `${pct}%`;
+  $('ring').style.setProperty('--p', pct);
+  const slots = phoneSlots(game);
+  slotEls.forEach((el, i) => {
+    el.classList.toggle('on', slots[i]);
+    el.style.backgroundImage = slots[i] ? `url(${ASSETS.common.energyOrb})` : '';
+  });
+  const goBus = energyCount(game) === 2 && game.delivered === 0 && game.phase !== 'deliver';
+  document.body.classList.toggle('go', goBus);
+  $('g-msg').textContent = goBus ? '똥버스에게 가자!' : game.scene === 'bus' ? '' : STATION_NAME[game.scene];
+
   const s = st.sample;
   $('s-sensor').textContent = st.sensor === 'off' ? '꺼짐'
     : st.sensor === 'waiting' ? '허용됨, 값 기다리는 중'
     : `${st.sensorHz}Hz · 가속 ${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
+  const j = st.judge;
+  $('s-gate').textContent = !j ? '-' : `요청 ${j.cue ?? '없음'} · 규칙 ${j.ruleLabel} · ${j.open ? '열림' : '닫힘'}(${j.reason}) · 모델 ${GATE.model} · 기록 ${st.log.length}줄`;
   $('s-ble').textContent = `${BLE_TEXT[st.ble] ?? st.ble}${st.bleDrops ? ` · 끊긴 횟수 ${st.bleDrops}` : ''}`;
   const c = st.card;
   $('s-card').textContent = !c ? '없음'

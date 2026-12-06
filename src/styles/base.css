@@ -80,6 +80,11 @@ body {
   position: absolute; right: 32px; bottom: 28px; padding: 10px 20px; border-radius: 14px;
   background: var(--ink); color: var(--paper); font-size: 28px;
 }
+.stage .corner { z-index: 600; }
+.stage .debugline {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 600; padding: 6px 16px;
+  background: rgba(15, 42, 32, .8); color: var(--paper); font-size: 24px; font-variant-numeric: tabular-nums;
+}
 [hidden] { display: none !important; }
 
 .phone button {

@@ -114,6 +114,11 @@
 @keyframes twinkle { 50% { scale: 1.15; } }
 .gauge em { font-style: normal; font-size: 22px; min-height: 26px; }
 
+/* 노트북 화면 오른쪽 위 에너지 2칸 */
+.energy { position: absolute; right: 36px; top: 30px; display: flex; gap: 18px; padding: 14px 18px; border-radius: 60px; background: rgba(255, 253, 246, .88); box-shadow: 0 6px 0 rgba(15, 42, 32, .15); }
+.energy i { width: 92px; height: 92px; border-radius: 50%; border: 6px dashed var(--ink); opacity: .45; background-size: cover; }
+.energy i.on { border: 0; opacity: 1; animation: pop .3s; }
+
 .guide { position: absolute; left: 50%; top: 250px; transform: translateX(-50%); display: flex; align-items: center; gap: 24px;
   padding: 22px 44px; border-radius: 60px; background: var(--paper); font-size: 52px; white-space: nowrap;
   box-shadow: 0 8px 0 rgba(15, 42, 32, .18); opacity: 0; transition: opacity .3s; }
