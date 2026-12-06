@@ -13,6 +13,8 @@ import { makeState } from '../core/protocol.js';
 import { GAME, initial, reduce, percent, phoneSlots, energyCount, cueOf } from '../core/game.js';
 import { createCounters } from '../core/counters.js';
 import { GATE, createGate, LOG_COLUMNS, logRow } from '../core/gate.js';
+import { features, FEATURE_NAMES, FEATURE_CFG } from '../core/features.js';
+import { predict, checkModel } from '../core/forest.js';
 import { CONFIG, roomFromUrl, transportFromUrl } from '../shared/config.js';
 import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
@@ -37,7 +39,26 @@ transport.onStatus((s) => { st.tx = s; });
 let game = initial();
 const dispatch = (ev) => { game = reduce(game, ev); };
 const counters = createCounters();
-const gate = createGate();
+// 모델(public/model/model.json, npm run train 이 만든다)이 있으면 문지기가 모델을 쓴다. 없으면 규칙만.
+// ?gate=rule 이면 모델이 있어도 규칙만(시연 중 비상용). 추론은 이 폰에서만 한다.
+const gateCfg = { ...GATE };
+const gate = createGate(gateCfg);
+let model = null;
+let modelNote = '없음(규칙만)';
+const recent = []; // 최근 windowMs 의 센서 샘플(모델 입력). 값은 그대로 둔다
+if (params.get('gate') === 'rule') modelNote = '끔(?gate=rule)';
+else {
+  fetch(`${import.meta.env.BASE_URL}model/model.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (!m) return;
+      const bad = checkModel(m, FEATURE_NAMES);
+      if (bad) { modelNote = bad; return; }
+      model = m; gateCfg.model = 'require';
+      modelNote = `${m.classes.length}클래스 · ${String(m.meta?.trainedAt ?? '').slice(0, 10)}`;
+    })
+    .catch(() => {});
+}
 
 document.getElementById('app').innerHTML = `
   <div class="ring" id="ring"><b id="g-pct">0%</b></div>
@@ -76,6 +97,8 @@ function onSample(sample) {
   if (st.tOffset == null) st.tOffset = performance.now() - sample.t_ms;
   const c = counters(sample);
   gate.observe(sample.t_ms + st.tOffset, c);
+  recent.push(sample);
+  while (recent.length && sample.t_ms - recent[0].t_ms > FEATURE_CFG.windowMs) recent.shift();
   // 동작이 읽힌 순간의 진동은 문지기와 무관하게 바로
   if (c.pumps) navigator.vibrate?.(30);
   st.degBuzz += c.deg;
@@ -137,7 +160,9 @@ $('sim-spin')?.addEventListener('click', () => dispatch({ type: 'rotate', deg: 9
 setInterval(() => {
   const t0 = performance.now();
   const cue = cueOf(game);
-  const j = gate.judge(t0, cue, null); // 모델은 라벨 확인 전이라 없다(gate.model = off → 규칙)
+  // 모델이 있으면 최근 2초로 추론한다. 샘플이 모자라 특징을 못 만들면 null → 문지기가 규칙으로 판단
+  const x = model ? features(recent) : null;
+  const j = gate.judge(t0, cue, x ? predict(model, x) : null);
   if (j.credited > 0) {
     if (cue === 'pump') for (let i = 0; i < j.credited; i++) dispatch({ type: 'pump' });
     else dispatch({ type: 'rotate', deg: j.credited });
@@ -191,7 +216,7 @@ setInterval(() => {
     : st.sensor === 'waiting' ? '허용됨, 값 기다리는 중'
     : `${st.sensorHz}Hz · 가속 ${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
   const j = st.judge;
-  $('s-gate').textContent = !j ? '-' : `요청 ${j.cue ?? '없음'} · 규칙 ${j.ruleLabel} · ${j.open ? '열림' : '닫힘'}(${j.reason}) · 모델 ${GATE.model} · 기록 ${st.log.length}줄`;
+  $('s-gate').textContent = !j ? '-' : `요청 ${j.cue ?? '없음'} · 규칙 ${j.ruleLabel} · ${j.open ? '열림' : '닫힘'}(${j.reason}) · 모델 ${modelNote}${j.modelLabel ? ` ${j.modelLabel} ${j.modelP.toFixed(2)}` : ''} · 기록 ${st.log.length}줄`;
   $('s-ble').textContent = `${BLE_TEXT[st.ble] ?? st.ble}${st.bleDrops ? ` · 끊긴 횟수 ${st.bleDrops}` : ''}`;
   const c = st.card;
   $('s-card').textContent = !c ? '없음'

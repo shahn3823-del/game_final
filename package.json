@@ -7,7 +7,10 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "vitest run"
+    "test": "vitest run",
+    "qa": "node tools/qa.js",
+    "train": "node tools/train.js",
+    "evaluate": "node tools/evaluate.js"
   },
   "devDependencies": {
     "vite": "^6.0.0",
