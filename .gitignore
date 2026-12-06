@@ -3,6 +3,8 @@
 
 # 녹화 데이터와 비밀
 data/raw/
+# 연습용 가짜 데이터와 그 결과(npm run sim). 올리지 않는다
+sim/
 *.csv
 !logs/sample_*.csv
 .env

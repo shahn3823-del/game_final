@@ -11,7 +11,8 @@
     "qa": "node tools/qa.js",
     "train": "node tools/train.js",
     "evaluate": "node tools/evaluate.js",
-    "loop-stats": "node tools/loop-stats.js"
+    "loop-stats": "node tools/loop-stats.js",
+    "sim": "node tools/sim.js"
   },
   "devDependencies": {
     "vite": "^6.0.0",
