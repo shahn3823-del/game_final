@@ -69,14 +69,11 @@ document.getElementById('app').innerHTML = `
   <div class="side">
     <div class="slots"><div class="slot"></div><div class="slot"></div></div>
     <p class="note" id="g-msg"></p>
-    <div class="setup">
-      <button id="btn-sensor">센서 허용</button>
-      <button id="btn-ble">카드 리더 연결</button>
-    </div>
   </div>
   <details class="staff"${sim ? ' open' : ''}>
     <summary>조원용</summary>
     <div class="simrow">
+      <button id="btn-sensor">센서 허용</button><button id="btn-ble">카드 리더 연결</button>
       <button data-card="1">카드 1 영차영차</button><button data-card="3">카드 3 물이퐁퐁</button>
       <button data-card="2">카드 2 똥버스</button><button id="btn-skip">비상 통과</button>
       <button id="btn-reset">처음으로</button><button id="btn-log">기록 내려받기</button>
