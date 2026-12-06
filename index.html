@@ -10,16 +10,38 @@
   <main>
     <h1>미니 똥버스</h1>
     <p>뿜뿜! 펀 에너지 · 28조</p>
-    <nav>
-      <a href="play/">터치 체험판 (한 화면에서 전부)</a>
-      <a href="phone/">휠체어 폰 화면</a>
-      <a href="record/">학습용 녹화 (조원용)</a>
-      <a href="screen/?station=yeongcha">노트북: 영차영차</a>
-      <a href="screen/?station=water">노트북: 물이퐁퐁</a>
-      <a href="screen/?station=bus">노트북: 똥버스</a>
-      <a href="screen/?station=all">노트북 한 대로 전부</a>
-      <a href="phone/?sim=1">폰 없이 해 보기 (sim, 조원용 버튼)</a>
-    </nav>
+    <!-- 이 주소 하나만 알면 된다. 기기에 맞는 것을 고른다 -->
+    <section>
+      <h2>휠체어 폰</h2>
+      <nav>
+        <a href="phone/">폰 계기판<small>가로로 눕혀 거치 · 안드로이드 크롬 · "조원용"에서 센서 허용, 카드 리더 연결</small></a>
+      </nav>
+    </section>
+    <section>
+      <h2>전시 노트북</h2>
+      <nav class="three">
+        <a href="screen/?station=yeongcha">영차영차<small>카드 1</small></a>
+        <a href="screen/?station=water">물이퐁퐁<small>카드 3</small></a>
+        <a href="screen/?station=bus">똥버스<small>카드 2</small></a>
+      </nav>
+      <nav>
+        <a class="light" href="screen/?station=all">노트북 한 대로 전부<small>지금 하는 전시를 따라 화면이 바뀜</small></a>
+      </nav>
+    </section>
+    <section>
+      <h2>학습</h2>
+      <nav>
+        <a href="record/">학습용 녹화<small>조원용 · 폰에서 동작을 녹화해 CSV로 저장</small></a>
+      </nav>
+    </section>
+    <section>
+      <h2>연습 · 점검</h2>
+      <nav>
+        <a class="light" href="play/">터치 체험판<small>폰·카드 없이 한 화면에서 전체 흐름</small></a>
+        <a class="light" href="phone/?sim=1">폰 없이 해 보기<small>조원용 버튼으로 카드·동작 흉내 (노트북 화면과 같이 열기)</small></a>
+        <a class="light" href="screen/?station=all&debug=1">노트북 화면 + 연결 상태<small>받은 수 · 빠진 수 · 센서 Hz</small></a>
+      </nav>
+    </section>
   </main>
 </body>
 </html>
