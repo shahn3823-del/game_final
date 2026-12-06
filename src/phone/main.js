@@ -16,6 +16,7 @@ import { platformOf, normalizeSample } from '../core/device.js';
 import { GATE, createGate, LOG_COLUMNS, logRow } from '../core/gate.js';
 import { features, FEATURE_NAMES, FEATURE_CFG } from '../core/features.js';
 import { predict, checkModel } from '../core/forest.js';
+import { TRIALS, kindOf, trialSession, parseLog, trialStats } from '../core/trials.js';
 import { CONFIG, roomFromUrl, transportFromUrl } from '../shared/config.js';
 import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
@@ -35,6 +36,7 @@ const st = {
   awake: false, startedAt: Date.now(),
   judge: null, degBuzz: 0, aim: 0, flat: null,
   log: [],
+  trial: null, trialsDone: 0, // 측정 모드: 지금 하는 시험 { n, kind, exhibit, person, session, startAt, from }
 };
 // 기기 종류(아이폰과 갤럭시는 가속도 부호가 반대). ?device=ios|android 로 직접 고를 수 있다
 const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
@@ -78,6 +80,15 @@ document.getElementById('app').innerHTML = `
       <button data-card="2">카드 2 똥버스</button><button id="btn-skip">비상 통과</button>
       <button id="btn-reset">처음으로</button><button id="btn-log">기록 내려받기</button>
       ${sim ? '<button id="sim-pump">(sim) 영차 1번</button><button id="sim-spin">(sim) 오른쪽 90°</button><button id="sim-spin-l">(sim) 왼쪽 90°</button>' : ''}
+    </div>
+    <div class="trial">
+      <b>측정</b>
+      <select id="t-kind">${TRIALS.kinds.map((k) => `<option value="${k.id}">${k.name}</option>`).join('')}</select>
+      <select id="t-exhibit">${TRIALS.exhibits.map((e) => `<option value="${e}">${STATION_NAME[e]}</option>`).join('')}</select>
+      <select id="t-person">${['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map((p) => `<option>${p}</option>`).join('')}</select>
+      <button id="t-start">시험 시작</button><button id="t-end" disabled>시험 끝</button>
+      <button id="btn-log-all">저장된 기록 전부</button>
+      <p id="t-info">시험 시작을 누르면 처음으로 돌아가 고른 전시가 시작돼요. 신호(진동)와 함께 동작을 시작해요.</p>
     </div>
     <dl class="status">
       <dt>센서</dt><dd id="s-sensor">꺼짐</dd>
@@ -152,13 +163,64 @@ const CARD_UID = { 1: 'A1 3C 4E 07', 2: '75 07 43 07', 3: 'D9 35 49 07' };
 document.querySelectorAll('[data-card]').forEach((b) => b.addEventListener('click', () => onCard(CARD_UID[b.dataset.card])));
 $('btn-skip').addEventListener('click', () => dispatch({ type: 'skip' }));
 $('btn-reset').addEventListener('click', () => { if (confirm('처음으로 돌아갈까요?')) dispatch({ type: 'reset' }); });
-$('btn-log').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([`${LOG_COLUMNS.join(',')}\n${st.log.join('\n')}\n`], { type: 'text/csv' }));
+const HEAD = LOG_COLUMNS.join(',');
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
   const a = document.createElement('a');
-  a.href = url; a.download = `loop_log_${session}.csv`;
+  a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$('btn-log').addEventListener('click', () => download(`loop_log_${session}.csv`, `${HEAD}\n${st.log.join('\n')}\n`));
+
+// 기록은 폰 안에도 30초마다 적어 둔다(60분 가동 중에 새로고침·꺼짐이 있어도 그때까지의 줄은 남게). 최근 logKeep 번의 실행만 둔다
+const LOG_KEY = 'ddongbus:log:';
+function saveLog() {
+  try {
+    localStorage.setItem(LOG_KEY + session, st.log.join('\n'));
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(LOG_KEY)).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - CONFIG.logKeep))) localStorage.removeItem(k);
+  } catch { /* 자리가 모자라면 넘어간다. 화면의 기록은 그대로 있다 */ }
+}
+setInterval(saveLog, CONFIG.logSaveMs);
+$('btn-log-all').addEventListener('click', () => {
+  saveLog();
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith(LOG_KEY)).sort();
+  download(`loop_log_all_${session}.csv`, `${HEAD}\n${keys.map((k) => localStorage.getItem(k)).filter(Boolean).join('\n')}\n`);
 });
+
+// ── 측정 모드(ACDT C5): 시험 종류·전시·사람을 고르고 시작·끝을 표시한다. 시험 중에는 loop_log 의 session 칸에 시험 표시가 붙는다
+const TRIAL_N = 'ddongbus:trialN';
+const CARD_OF = { yeongcha: 1, water: 3 };
+function startTrial() {
+  const kind = $('t-kind').value; const exhibit = $('t-exhibit').value; const person = $('t-person').value;
+  const n = Number(localStorage.getItem(TRIAL_N) || 0) + 1;
+  localStorage.setItem(TRIAL_N, String(n));
+  // 매번 같은 처음 상태에서: 처음으로 → 고른 전시 시작(카드 대신)
+  dispatch({ type: 'reset' });
+  dispatch({ type: 'card', n: CARD_OF[exhibit] });
+  st.trial = { n, kind, exhibit, person, session: trialSession(session, { n, kind, exhibit, person }), startAt: performance.now(), from: st.log.length };
+  navigator.vibrate?.([200, 80, 200]);
+  $('t-start').disabled = true; $('t-end').disabled = false;
+}
+function endTrial(why) {
+  const t = st.trial;
+  if (!t) return;
+  st.trial = null; st.trialsDone += 1;
+  navigator.vibrate?.(400);
+  $('t-start').disabled = false; $('t-end').disabled = true;
+  const rows = parseLog(`${HEAD}\n${st.log.slice(t.from).join('\n')}`);
+  if (!rows.length) { $('t-info').textContent = `T${t.n} 기록이 없어요`; return; }
+  const r = trialStats(rows);
+  const sec = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(1)}초`);
+  const body = r.expect === 'complete'
+    ? `${r.completed ? `완주 ${sec(r.completeMs)}` : `완주 못 함(${Math.round(r.finalProgress * 100)}%)`} · 첫 인정 ${sec(r.actual.firstCreditMs)} · 놓침 ${r.actual.missRate == null ? '-' : `${Math.round(r.actual.missRate * 100)}%`}`
+    : `잘못 인정 ${r.actual.creditCycles}번(규칙만이면 ${r.rule.creditCycles}번) · ${sec(r.durationMs)} · 가동 ${Math.round(r.ratio * 100)}%`;
+  $('t-info').textContent = `T${t.n} ${kindOf(t.kind).name} · ${STATION_NAME[t.exhibit]} · ${t.person} → ${body} (${why}) · 이번 실행 ${st.trialsDone}회`;
+  saveLog();
+}
+$('t-start').addEventListener('click', startTrial);
+$('t-end').addEventListener('click', () => endTrial('손으로 끝냄'));
 // sim: 문지기를 거치지 않고 곧바로 인정한다(노트북에서 흐름만 볼 때)
 $('sim-pump')?.addEventListener('click', () => dispatch({ type: 'pump' }));
 $('sim-spin')?.addEventListener('click', () => { dispatch({ type: 'rotate', deg: 90 }); dispatch({ type: 'aim', deg: 90 }); });
@@ -177,7 +239,15 @@ setInterval(() => {
   }
   st.judge = j;
   if (st.log.length < CONFIG.logMaxRows) {
-    st.log.push(logRow({ t: Date.now() - st.startedAt, session, exhibit: game.scene, state: game.phase, j, progress: percent(game) / 100, procMs: performance.now() - t0, ble: st.ble }));
+    st.log.push(logRow({ t: Date.now() - st.startedAt, session: st.trial?.session ?? session, exhibit: game.scene, state: game.phase, j, progress: percent(game) / 100, procMs: performance.now() - t0, ble: st.ble }));
+  }
+  // 시험 끝: 완주 시험은 전시가 끝나거나 제한 시간이 지나면, 나머지는 정해진 시간이 지나면
+  if (st.trial) {
+    const k = kindOf(st.trial.kind);
+    const elapsed = t0 - st.trial.startAt;
+    if (k.expect === 'complete' && game.scene === st.trial.exhibit && game.phase === 'done') endTrial('완주');
+    else if (elapsed >= (k.durationMs ?? k.maxMs)) endTrial(k.expect === 'complete' ? '제한 시간' : '시간 끝');
+    else $('t-info').textContent = `T${st.trial.n} ${k.name} 진행 중 · ${Math.floor(elapsed / 1000)}초${k.durationMs ? ` / ${k.durationMs / 1000}초` : ''}`;
   }
 }, GATE.judgeMs);
 
