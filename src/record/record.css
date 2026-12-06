@@ -9,9 +9,36 @@
 .record .how { font-size: 16px; text-align: left; opacity: .85; }
 .record .file { font-size: 16px; background: var(--paper); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .record .run { display: grid; gap: 10px; }
-.record .cue { font-size: min(13vw, 72px); line-height: 1.1; min-height: 1.1em; }
+.record .cue { font-size: min(9.5vw, 60px); line-height: 1.15; min-height: 2.3em; word-break: keep-all; }
 .record .left { font-size: min(34vw, 180px); line-height: 1; font-variant-numeric: tabular-nums; }
 .record .live { font-size: 16px; opacity: .8; min-height: 20px; }
+.record .step { font-size: 22px; opacity: .8; min-height: 28px; }
+/* 준비(다음 동작을 읽는 2초)와 동작 구간을 색으로 가른다 */
+.record .run.ready .cue, .record .run.ready .left { opacity: .45; }
+.record .run.go .cue { color: var(--ink); }
+.record .run.go .left { color: #C8371B; }
+
+/* 거치 확인 창 */
+.record .place { text-align: left; background: var(--paper); border-radius: 16px; padding: 12px 14px; display: grid; gap: 10px; }
+.record .place summary { font-size: 20px; }
+.record .place summary b { font-weight: 400; font-size: 15px; margin-left: 8px; padding: 3px 10px; border-radius: 20px; background: rgba(15, 74, 52, .12); }
+.record .place summary b.ok { background: var(--ink); color: var(--paper); }
+.record .place .how { margin-top: 8px; }
+.record .place .how b { font-weight: 400; background: var(--yellow); border-radius: 6px; padding: 0 4px; }
+.record .levelrow { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; margin-top: 8px; }
+.record .level { width: 112px; height: 112px; border-radius: 50%; border: 4px solid var(--ink); position: relative; opacity: .9;
+  background: radial-gradient(circle, rgba(15, 74, 52, .16) 0 21%, transparent 22%); }
+.record .level.ok { background: radial-gradient(circle, var(--lime) 0 21%, transparent 22%); }
+.record .level i { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #C8371B; }
+.record .level.ok i { background: var(--ink); }
+.record .checks { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.record .checks li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(15, 74, 52, .07); }
+.record .checks b { font-weight: 400; }
+.record .checks li.ok { background: var(--lime); }
+.record .checks li.bad { background: #F7C9BE; }
+.record .checks li.busy { background: var(--yellow); }
+.record .place .simrow { margin-top: 8px; }
+.record .place .live { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .record .result { font-size: 18px; background: var(--paper); border-radius: 14px; padding: 12px; text-align: left; }
 .record .tally { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--paper); border-radius: 12px; font-variant-numeric: tabular-nums; }
 .record .tally th, .record .tally td { padding: 5px 4px; text-align: center; font-weight: 400; }

@@ -24,9 +24,40 @@ export const CLASSES = [
 
 // 녹화 방식. 구간마다 화면에 띄울 지시가 다르다
 export const STYLES = [
-  { id: 'mix', name: '20초씩 3가지', segments: [[20000, '보통으로'], [20000, '빠르고 크게'], [20000, '작고 어설프게']] },
-  { id: 'onoff', name: '3초 하고 2초 쉬기', cycle: [[3000, '해요'], [2000, '쉬어요']] },
+  { id: 'seq', name: '5동작 한 번에 (12초씩, 1분)', seq: true },
+  { id: 'mix', name: '한 동작만 · 20초씩 3가지', segments: [[20000, '보통으로'], [20000, '빠르고 크게'], [20000, '작고 어설프게']] },
+  { id: 'onoff', name: '한 동작만 · 3초 하고 2초 쉬기', cycle: [[3000, '해요'], [2000, '쉬어요']] },
 ];
+
+// 5동작 한 번에(seq): 파일 하나(60초)에 다섯 동작을 12초씩. 한 칸 = 준비 2초 + 동작 10초.
+// CSV 형식은 그대로다(라벨 열이 없다). 그래서 "어느 시간에 무슨 동작이었나"는 파일 이름만으로 다시 계산할 수 있어야 한다:
+//   - 파일 이름의 동작 칸은 'all', 방식 칸은 'seq'
+//   - 동작 순서는 파일 번호 NN 으로 정한다(1번 pump 부터, 2번 spin 부터 …). 다섯 파일이면 모든 동작이 모든 자리에 한 번씩 온다
+//     (항상 같은 순서면 "앞 동작의 여운·피로"가 특정 동작에만 묻는다)
+//   - 세기도 파일 번호로: 1~5번 보통, 6~10번 빠르고 크게, 11~15번 작고 어설프게
+// 라벨로 쓰는 시간은 동작 구간에서 앞 labelSkipMs(지시를 보고 움직이기 시작하는 시간)와 뒤 labelTailMs 를 뺀 부분만이다.
+export const SEQ = {
+  cls: 'all',
+  readyMs: 2000,
+  doMs: 10000,
+  labelSkipMs: 1000,
+  labelTailMs: 250,
+  intensities: ['보통으로', '빠르고 크게', '작고 어설프게'],
+};
+
+// 파일 번호 n(1부터) → 세기, 동작 순서, 구간들. 녹화 화면과 학습 도구가 이 함수 하나를 같이 쓴다
+export function seqPlan(n, cfg = SEQ) {
+  const k = CLASSES.length;
+  const i = Math.max(1, Math.floor(n) || 1) - 1;
+  const order = CLASSES.map((_c, j) => CLASSES[(i + j) % k].id);
+  const slot = cfg.readyMs + cfg.doMs;
+  const segments = order.map((cls, j) => {
+    const doFrom = j * slot + cfg.readyMs;
+    const doTo = (j + 1) * slot;
+    return { cls, readyFrom: j * slot, doFrom, doTo, labelFrom: doFrom + cfg.labelSkipMs, labelTo: doTo - cfg.labelTailMs };
+  });
+  return { intensity: cfg.intensities[Math.floor(i / k) % cfg.intensities.length], order, segments, totalMs: k * slot };
+}
 
 export const PEOPLE = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
 
@@ -38,10 +69,21 @@ export function fileName({ month, day, place, person, cls, style, n }) {
   return `${pad2(month)}${pad2(day)}_${safePlace}_${person}_${cls}_${style}_${pad2(n)}.csv`;
 }
 
-// 지금 구간의 지시와 구간 번호
-export function cueAt(styleId, elapsedMs) {
+// 지금 구간의 지시와 구간 번호. seq 는 파일 번호 n 이 있어야 순서를 안다
+export function cueAt(styleId, elapsedMs, n = 1) {
   const style = STYLES.find((s) => s.id === styleId);
   if (!style) return { index: 0, text: '' };
+  if (style.seq) {
+    const plan = seqPlan(n);
+    const j = Math.min(plan.segments.length - 1, Math.max(0, Math.floor(elapsedMs / (SEQ.readyMs + SEQ.doMs))));
+    const seg = plan.segments[j];
+    const ready = elapsedMs < seg.doFrom;
+    const c = CLASSES.find((x) => x.id === seg.cls);
+    return {
+      index: j * 2 + (ready ? 0 : 1), text: ready ? `다음: ${c.name}` : c.name, cls: seg.cls, ready, step: j + 1,
+      leftMs: Math.max(0, (ready ? seg.doFrom : seg.doTo) - elapsedMs),
+    };
+  }
   if (style.segments) {
     let t = elapsedMs;
     for (let i = 0; i < style.segments.length; i++) {

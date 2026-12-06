@@ -42,7 +42,9 @@ function confusionTable(m) {
 }
 function countTable(records) {
   const people = uniq(records.filter((r) => r.meta).map((r) => r.meta.person));
-  return table(['사람', ...CLASS_IDS], people.map((p) => [p, ...CLASS_IDS.map((c) => records.filter((r) => r.ok && r.meta.person === p && r.meta.cls === c && r.meta.style === DATA.trainStyle).length)]));
+  const mine = (p) => records.filter((r) => r.ok && r.meta.person === p);
+  return table(['사람', '5동작 한 번에', ...CLASS_IDS], people.map((p) => [p, mine(p).filter((r) => r.meta.style === DATA.seqStyle).length,
+    ...CLASS_IDS.map((c) => mine(p).filter((r) => r.meta.cls === c && r.meta.style === DATA.trainStyle).length)]));
 }
 
 // ── 품질 검사
@@ -54,7 +56,7 @@ export function runQa({ paths = PATHS } = {}) {
     '',
     `폴더 \`${paths.rawDir}\` · 파일 ${records.length}개 · 통과 ${good.length}개 · 제외 ${records.length - good.length}개`,
     '',
-    `## 사람 × 동작 (통과한 \`${DATA.trainStyle}\` 파일 수)`,
+    `## 사람 × 동작 (통과한 파일 수. \`${DATA.seqStyle}\` = 한 파일에 5동작, 나머지는 \`${DATA.trainStyle}\` 방식)`,
     '',
     countTable(records),
     '',
@@ -127,7 +129,7 @@ export function runTrain({ paths = PATHS, testPerson = null, grid = GRID, params
     '',
     `- 학습 시각: ${now.toISOString()}`,
     `- 시험용 사람: ${split.testPerson} (이 보고서의 숫자에는 들어 있지 않음)`,
-    `- 학습용 사람: ${people.join(', ')} · 파일 ${model.meta.files}개 · 창 ${rows.length}개 (창 ${FEATURE_CFG.windowMs}ms, 간격 ${FEATURE_CFG.hopMs}ms, \`${DATA.trainStyle}\` 방식만)`,
+    `- 학습용 사람: ${people.join(', ')} · 파일 ${model.meta.files}개 · 창 ${rows.length}개 (창 ${FEATURE_CFG.windowMs}ms, 간격 ${FEATURE_CFG.hopMs}ms, \`${DATA.seqStyle}\`·\`${DATA.trainStyle}\` 방식)`,
     `- 제외한 파일: ${excluded.length}개${excluded.length ? ` (${excluded.map((r) => `${r.file}: ${r.reasons.join(', ')}`).join(' / ')})` : ''}`,
     missing.length ? `- **데이터가 없는 동작: ${missing.join(', ')}**` : '- 5개 동작 모두 데이터 있음',
     '',

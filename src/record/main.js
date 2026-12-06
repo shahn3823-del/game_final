@@ -1,33 +1,59 @@
 // 학습용 녹화 화면(조원용). 게임과 같은 센서 모듈로 읽어 확정된 CSV 형식으로 저장한다.
 // 파일은 폰의 내려받기 폴더에 저장된다. 저장소에는 올리지 않는다(.gitignore 의 *.csv).
 // 블루투스는 쓰지 않는다.
+// CSV 에는 센서가 준 값을 그대로 적는다. 기기 차이를 맞춘 값(core/device.js)은 "거치 확인"에만 쓴다.
 import '../styles/base.css';
 import './record.css';
 import { startMotion, motionSupported } from '../phone/sensors/motion.js';
 import { keepAwake } from '../phone/wakelock.js';
-import { RECORD, CLASSES, STYLES, PEOPLE, fileName, cueAt, toCsv, qa } from '../core/recording.js';
+import { RECORD, CLASSES, STYLES, PEOPLE, SEQ, seqPlan, fileName, cueAt, toCsv, qa } from '../core/recording.js';
+import { platformOf, normalizeSample } from '../core/device.js';
+import { PLACE, level, checkPush, checkTurn, tiltSummary } from '../core/placement.js';
+
+const params = new URLSearchParams(location.search);
+const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 
 const KEY = 'ddongbus:record';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-const pick = { place: saved.place ?? 'lab', person: saved.person ?? 'P1', cls: saved.cls ?? 'pump', style: saved.style ?? 'mix' };
-const counts = saved.counts ?? {}; // "P1_pump_mix" → 저장한 개수
-const persist = () => localStorage.setItem(KEY, JSON.stringify({ ...pick, counts }));
+// v2(12/6): 기본 방식이 "5동작 한 번에"로 바뀌었다. 예전에 저장된 방식은 한 번 무시한다(개수는 그대로)
+const pick = { place: saved.place ?? 'lab', person: saved.person ?? 'P1', cls: saved.cls ?? 'pump', style: saved.v === 2 ? saved.style : 'seq' };
+const counts = saved.counts ?? {}; // "P1_pump_mix" · "P1_all_seq" → 저장한 개수
+const persist = () => localStorage.setItem(KEY, JSON.stringify({ v: 2, ...pick, counts }));
 
 const opts = (list, cur) => list.map((o) => `<option value="${o.id ?? o}"${(o.id ?? o) === cur ? ' selected' : ''}>${o.id ? `${o.id} · ${o.name}` : o}</option>`).join('');
+const nameOf = (id) => CLASSES.find((c) => c.id === id).name;
 
 document.getElementById('app').innerHTML = `
   <h1>학습용 녹화</h1>
+  <details class="place" id="place" open>
+    <summary>거치 확인 <b id="p-badge">확인 전</b></summary>
+    <p class="how">폰은 <b>가로로 눕히고, 윗부분이 왼쪽</b>. 녹화할 자리에 고정한 뒤 아래 세 가지를 확인해요. 자세가 다르면 축이 바뀌어 학습이 틀어져요.</p>
+    <div class="levelrow">
+      <div class="level" id="p-level"><i id="p-dot"></i></div>
+      <ul class="checks">
+        <li id="c-flat"><b>1 평평</b><span>센서 허용을 누르면 보여요</span></li>
+        <li id="c-push"><b>2 앞뒤</b><span>아직 안 함</span></li>
+        <li id="c-turn"><b>3 회전</b><span>아직 안 함</span></li>
+      </ul>
+    </div>
+    <div class="simrow">
+      <button id="btn-push" disabled>2 앞으로 한 번 밀기 (3초)</button>
+      <button id="btn-turn" disabled>3 오른쪽으로 돌기 (3초)</button>
+    </div>
+    <p class="live" id="p-live"></p>
+  </details>
   <div class="setup" id="form">
     <label>장소 <input id="f-place" value="${pick.place}" maxlength="12" autocomplete="off"></label>
     <label>사람 <select id="f-person">${opts(PEOPLE, pick.person)}</select></label>
-    <label>동작 <select id="f-cls">${opts(CLASSES, pick.cls)}</select></label>
     <label>방식 <select id="f-style">${opts(STYLES, pick.style)}</select></label>
+    <label id="l-cls">동작 <select id="f-cls">${opts(CLASSES, pick.cls)}</select></label>
     <p class="how" id="how"></p>
     <p class="file" id="file"></p>
     <button id="btn-sensor">센서 허용</button>
     <button id="btn-start" disabled>녹화 시작 (60초)</button>
   </div>
   <div class="run" id="run" hidden>
+    <div class="step" id="step"></div>
     <div class="cue" id="cue"></div>
     <div class="left" id="left"></div>
     <div class="live" id="live"></div>
@@ -48,22 +74,35 @@ document.getElementById('app').innerHTML = `
 const $ = (id) => document.getElementById(id);
 const say = (t) => { $('msg').textContent = t; };
 
-const st = { sensor: false, hz: 0, tick: 0, last: null, awake: false, mode: 'idle', samples: [], startAt: 0, cueIndex: -1 };
+const st = {
+  sensor: false, hz: 0, tick: 0, last: null, norm: null, awake: false, mode: 'idle', samples: [], startAt: 0, cueIndex: -1, n: 1,
+  test: null, // 밀기·돌기 확인 중: { kind, until, samples }
+  place: { flat: false, push: null, turn: null },
+};
 
-const key = () => `${pick.person}_${pick.cls}_${pick.style}`;
+const isSeq = () => pick.style === 'seq';
+const clsForName = () => (isSeq() ? SEQ.cls : pick.cls);
+const key = () => `${pick.person}_${clsForName()}_${pick.style}`;
+const nextN = () => (counts[key()] ?? 0) + 1;
 const nextName = () => {
   const d = new Date();
-  return (sim ? 'SIM_' : '') + fileName({ month: d.getMonth() + 1, day: d.getDate(), ...pick, n: (counts[key()] ?? 0) + 1 });
+  return (sim ? 'SIM_' : '') + fileName({ month: d.getMonth() + 1, day: d.getDate(), ...pick, cls: clsForName(), n: nextN() });
 };
 
 function drawForm() {
-  const c = CLASSES.find((x) => x.id === pick.cls);
   const s = STYLES.find((x) => x.id === pick.style);
-  $('how').textContent = `${c.name}: ${c.how}. 방식: ${s.name}.`;
+  $('l-cls').hidden = isSeq();
+  if (isSeq()) {
+    const plan = seqPlan(nextN());
+    $('how').innerHTML = `한 번(60초)에 다섯 동작을 12초씩: 준비 2초 → 동작 10초. 이번 파일은 <b>${plan.intensity}</b>.<br>순서: ${plan.order.map(nameOf).join(' → ')}<br>순서와 세기는 파일 번호로 정해져요(다섯 번 녹화하면 모든 동작이 모든 자리에 한 번씩).`;
+  } else {
+    const c = CLASSES.find((x) => x.id === pick.cls);
+    $('how').textContent = `${c.name}: ${c.how}. 방식: ${s.name}.`;
+  }
   $('file').textContent = nextName();
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   $('s-count').textContent = `${total}개 (이 폰 기준)`;
-  $('tally').innerHTML = `<tr><th></th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${PEOPLE.map((p) => `<tr><th>${p}</th>${CLASSES.map((x) => {
+  $('tally').innerHTML = `<tr><th></th><th>5동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${PEOPLE.map((p) => `<tr><th>${p}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
     const mix = counts[`${p}_${x.id}_mix`] ?? 0;
     const onoff = counts[`${p}_${x.id}_onoff`] ?? 0;
     return `<td>${mix}${onoff ? `+${onoff}` : ''}</td>`;
@@ -76,19 +115,23 @@ function drawForm() {
 function show(mode) {
   st.mode = mode;
   $('form').hidden = mode !== 'idle';
+  $('place').hidden = mode !== 'idle';
   $('run').hidden = mode !== 'countdown' && mode !== 'recording';
   $('done').hidden = mode !== 'done';
 }
 
 // ── 센서 (버튼 클릭 안에서만 허용 요청). 게임과 같은 모듈
 // ?sim=1: 센서가 없는 노트북에서 화면만 확인할 때. 가짜 값이고 파일 이름 앞에 SIM_ 이 붙어 학습에서 빠진다
-const sim = new URLSearchParams(location.search).get('sim') === '1';
+const sim = params.get('sim') === '1';
 async function startSim(onSample) {
   const t0 = performance.now();
   setInterval(() => {
     const t = performance.now();
     const w = Math.sin((t - t0) / 300);
-    onSample({ t_ms: t, ax_g: w, ay_g: 0, az_g: 9.8, ax: w, ay: 0, az: 0, rot_alpha: 0, rot_beta: 0, rot_gamma: 30 * w, interval_ms: 16 });
+    // 확인 버튼을 누른 동안에는 그 동작처럼(앞으로 밀기 = +x 로 튐, 오른쪽 돌기 = rot_gamma −)
+    const push = st.test?.kind === 'push' && t - st.test.from > 600 ? 2 * Math.sin((t - st.test.from - 600) / 250) : 0;
+    const turn = st.test?.kind === 'turn' ? -60 : 30 * w;
+    onSample({ t_ms: t, ax_g: (st.test ? 0 : w) + push, ay_g: 0, az_g: 9.8, ax: w, ay: 0, az: 0, rot_alpha: 0, rot_beta: 0, rot_gamma: turn, interval_ms: 16 });
   }, 1000 / 60);
 }
 
@@ -96,11 +139,15 @@ $('btn-sensor').addEventListener('click', async () => {
   try {
     await (sim ? startSim : startMotion)((sample) => {
       st.sensor = true; st.tick += 1; st.last = sample;
-      if (st.mode === 'recording') st.samples.push(sample);
+      st.norm = normalizeSample(sample, platform);
+      if (st.mode === 'recording') st.samples.push(sample); // 파일에는 받은 값 그대로
+      if (st.test) st.test.samples.push(st.norm);
     });
     keepAwake((on) => { st.awake = on; });
     $('btn-sensor').disabled = true;
     $('btn-start').disabled = false;
+    $('btn-push').disabled = false;
+    $('btn-turn').disabled = false;
     say('');
   } catch (err) { say(err.message); }
 });
@@ -119,10 +166,62 @@ function beep(f = 880, ms = 120) {
   } catch { /* 소리가 안 나도 녹화는 계속 */ }
 }
 
+// ── 거치 확인: 밀기·돌기는 버튼을 누른 뒤 testMs 동안의 값으로 판단한다
+function startTest(kind) {
+  if (!st.sensor) { say('센서 값이 아직 안 와요'); return; }
+  const now = performance.now();
+  st.test = { kind, from: now, until: now + PLACE.testMs, samples: [] };
+  st.place[kind] = null;
+  beep(660);
+}
+$('btn-push').addEventListener('click', () => startTest('push'));
+$('btn-turn').addEventListener('click', () => startTest('turn'));
+
+function mark(id, state, text) {
+  const li = $(id);
+  li.className = state; // '' | 'ok' | 'bad' | 'busy'
+  li.querySelector('span').textContent = text;
+}
+function drawPlace(now) {
+  if (st.test && now >= st.test.until) {
+    const r = (st.test.kind === 'push' ? checkPush : checkTurn)(st.test.samples);
+    st.place[st.test.kind] = r;
+    beep(r.ok ? 1320 : 330, 200); navigator.vibrate?.(r.ok ? 80 : [80, 60, 80]);
+    st.test = null;
+  }
+  if (st.norm) {
+    const lv = level(st.norm);
+    const hzOk = st.hz === 0 || st.hz >= PLACE.minHz; // 첫 1초는 아직 세는 중
+    st.place.flat = lv.ok && hzOk;
+    mark('c-flat', lv.ok && hzOk ? 'ok' : 'bad', `${lv.text} · ${platform}${hzOk ? '' : ` · ${st.hz}Hz(느림)`}`);
+    // 수평계: 폰이 기운 쪽으로 점이 간다. 화면은 가로로 본다고 치고(윗부분 왼쪽) 폰의 +x 를 화면 위로 그린다
+    const k = 46 / Math.sin(PLACE.flatMaxDeg * Math.PI / 180) / 2;
+    const dx = Math.max(-46, Math.min(46, -(lv.y ?? 0) * k));
+    const dy = Math.max(-46, Math.min(46, -(lv.x ?? 0) * k));
+    $('p-dot').style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    $('p-level').classList.toggle('ok', lv.ok);
+  }
+  for (const kind of ['push', 'turn']) {
+    const id = `c-${kind}`;
+    if (st.test?.kind === kind) mark(id, 'busy', kind === 'push' ? `지금 앞으로 한 번 밀어요 … ${Math.ceil((st.test.until - now) / 1000)}` : `지금 오른쪽으로 돌아요 … ${Math.ceil((st.test.until - now) / 1000)}`);
+    else if (st.place[kind]) mark(id, st.place[kind].ok ? 'ok' : 'bad', st.place[kind].text);
+  }
+  const all = st.place.flat && st.place.push?.ok && st.place.turn?.ok;
+  $('p-badge').textContent = all ? '통과' : st.sensor ? '확인 중' : '확인 전';
+  $('p-badge').className = all ? 'ok' : '';
+  $('btn-push').disabled = !st.sensor || Boolean(st.test);
+  $('btn-turn').disabled = !st.sensor || Boolean(st.test);
+  const n = st.norm;
+  $('p-live').textContent = n ? `맞춘 값 · 가속 ${f(n.ax_g)} ${f(n.ay_g)} ${f(n.az_g)} · 회전 ${f(n.rot_alpha)} ${f(n.rot_beta)} ${f(n.rot_gamma)}` : '';
+  return all;
+}
+
 // ── 녹화
 $('btn-start').addEventListener('click', () => {
   if (!st.sensor) { say('센서 값이 아직 안 와요. 폰을 조금 움직여 보세요'); return; }
-  st.samples = []; st.cueIndex = -1; st.startAt = performance.now() + RECORD.countdownMs;
+  const ok = st.place.flat && st.place.push?.ok && st.place.turn?.ok;
+  if (!ok && !confirm('거치 확인(평평 · 앞뒤 · 회전)이 다 통과하지 않았어요.\n자세가 다르면 이 파일은 학습에 쓸 수 없을 수 있어요. 그래도 녹화할까요?')) return;
+  st.samples = []; st.cueIndex = -1; st.n = nextN(); st.startAt = performance.now() + RECORD.countdownMs;
   show('countdown'); beep(660);
 });
 $('btn-stop').addEventListener('click', () => { st.samples = []; show('idle'); say('버렸어요'); });
@@ -131,7 +230,10 @@ function finish() {
   show('done');
   beep(1320, 300); navigator.vibrate?.([200, 100, 200]);
   const r = qa(st.samples);
-  $('result').innerHTML = `${r.ok ? '좋아요' : '<b>다시 녹화하세요</b>'}: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${r.reasons.length ? `<br>${r.reasons.join(' · ')}` : ''}`;
+  const tilt = tiltSummary(st.samples.map((s) => normalizeSample(s, platform)));
+  const flatLine = tilt.meanTilt == null ? '' : `<br>자세: 평균 기울기 ${tilt.meanTilt.toFixed(0)}° · 평평했던 비율 ${(tilt.flatRatio * 100).toFixed(0)}%${tilt.meanTilt > 90 ? ' · <b>뒤집힘</b>' : ''}`;
+  const seqLine = isSeq() ? `<br>순서: ${seqPlan(st.n).order.join(' → ')} · ${seqPlan(st.n).intensity}` : '';
+  $('result').innerHTML = `${r.ok ? '좋아요' : '<b>다시 녹화하세요</b>'}: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${r.reasons.length ? `<br>${r.reasons.join(' · ')}` : ''}${flatLine}${seqLine}<br>동작을 틀렸거나 늦게 시작했으면 버리고 다시 해요(라벨은 시간으로만 붙어요).`;
   $('btn-save').disabled = !r.ok;
 }
 
@@ -152,27 +254,40 @@ $('btn-drop').addEventListener('click', () => { st.samples = []; show('idle'); s
 const f = (v) => (v == null ? '-' : v.toFixed(1));
 function frame() {
   const now = performance.now();
+  if (st.mode === 'idle') drawPlace(now);
   if (st.mode === 'countdown') {
     const left = st.startAt - now;
+    $('step').textContent = isSeq() ? `처음: ${nameOf(seqPlan(st.n).order[0])} · ${seqPlan(st.n).intensity}` : '';
     $('cue').textContent = '준비';
     $('left').textContent = Math.max(1, Math.ceil(left / 1000));
+    $('run').className = 'run ready';
     if (left <= 0) { st.mode = 'recording'; st.samples = []; beep(990, 200); navigator.vibrate?.(150); }
   } else if (st.mode === 'recording') {
     const elapsed = now - st.startAt;
-    const cue = cueAt(pick.style, elapsed);
+    const cue = cueAt(pick.style, elapsed, st.n);
     if (cue.index !== st.cueIndex) {
-      if (st.cueIndex >= 0) { beep(880); navigator.vibrate?.(80); }
+      // seq: 준비 구간은 낮은 소리, 동작 시작은 높은 소리와 진동
+      if (st.cueIndex >= 0 || isSeq()) { beep(cue.ready ? 520 : 880, cue.ready ? 120 : 200); navigator.vibrate?.(cue.ready ? 40 : 120); }
       st.cueIndex = cue.index;
     }
     $('cue').textContent = cue.text;
-    $('left').textContent = Math.max(0, Math.ceil((RECORD.durationMs - elapsed) / 1000));
+    if (isSeq()) {
+      $('step').textContent = `${cue.step} / ${CLASSES.length} · ${seqPlan(st.n).intensity}`;
+      $('left').textContent = Math.max(1, Math.ceil(cue.leftMs / 1000));
+      $('run').className = cue.ready ? 'run ready' : 'run go';
+    } else {
+      $('step').textContent = '';
+      $('left').textContent = Math.max(0, Math.ceil((RECORD.durationMs - elapsed) / 1000));
+      $('run').className = 'run go';
+    }
     if (elapsed >= RECORD.durationMs) finish();
   }
   const s = st.last;
   const line = !st.sensor ? ($('btn-sensor').disabled && motionSupported() ? '허용됨, 값 기다리는 중' : '꺼짐')
-    : `${st.hz}Hz · 가속 ${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
+    : `${platform} · ${st.hz}Hz · 가속 ${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
   $('s-sensor').textContent = line;
-  $('live').textContent = st.mode === 'recording' ? `${st.samples.length}샘플 · ${st.hz}Hz` : '';
+  const total = st.mode === 'recording' ? Math.max(0, Math.ceil((RECORD.durationMs - (now - st.startAt)) / 1000)) : 0;
+  $('live').textContent = st.mode === 'recording' ? `${isSeq() ? `전체 ${total}초 남음 · ` : ''}${st.samples.length}샘플 · ${st.hz}Hz` : '';
   requestAnimationFrame(frame);
 }
 
