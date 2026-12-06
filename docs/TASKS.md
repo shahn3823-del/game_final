@@ -59,6 +59,8 @@
 - [x] 똥버스: 찬 칸을 지붕 판 점선 원에 맞춤(그림에서 잰 좌표), 버스·판·칸이 한 덩어리로 숨쉼
 ## M4 실제 동작
 
+- [x] (12/7) **ACDT 제출물 틀과 점검 도구**: `docs/declaration.md`, `data/data_sheet.md`, `data/labelling_protocol.md`, `docs/safety_privacy_check.md`, `docs/error_board.md`, `docs/final_report.md`, `device/README.md`, `demo/README.md`, `README.md`(영어). 잰 값이 들어갈 자리는 `[[TODO]]`로 비워 둠. `npm run labelcheck`(라벨 이중 확인: 무작위 10%·최소 12개의 신호 그림 + 답안지 → `--score`로 일치율·κ), `npm run qa`가 `out/manifest.csv`도 씀, `npm run submit-check`(남은 것 목록 → `out/submit_check.md`) — 시험 4개 추가(전체 116개). 12/7 현재 27개 중 3개만 됨: **실제 녹화·학습·30회 시험·60분 가동·실패 기록은 사람이 해야 하고 아직 없음**
+
 - [x] (12/7) **연습용 가짜 데이터 `npm run sim`**: 사람이 한 것처럼 흔들림을 넣은 가짜 녹화 90개(6명 × 15파일, 장소 칸 `SIM`)를 `sim/raw`에 만들고 그 폴더 안에서만 qa → train → evaluate 를 돌린다. `data/`, `out/`, `public/model/model.json`은 건드리지 않고 `sim/`은 커밋하지 않는다. 보고서 맨 위에 "연습용" 문구가 붙는다 — 시험 4개 추가(전체 112개). **도구가 끝까지 도는지 보는 용도. 여기 숫자는 리포트·발표에 쓰지 않는다(실제 성능 숫자는 아직 없음)**
 - [사람] 실제 의자에서 기준값 조정, 물이퐁퐁 "회전"이 완전 회전인지 비틀기인지 확정
 - [x] (12/6) **측정 모드**: 폰 "조원용 → 측정"에서 시험 종류(5가지 + 무인 60분) · 전시 · 사람을 고르고 시작·끝. 시험 중에는 `loop_log`의 `session` 칸에 `_T03_small_water_P2`가 붙는다(열은 그대로). 기록은 30초마다 폰 안에도 저장 — 노트북 크롬 `?sim=1`로 30초 시험 1회 확인. 실제 폰에서는 미확인

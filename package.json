@@ -12,7 +12,9 @@
     "train": "node tools/train.js",
     "evaluate": "node tools/evaluate.js",
     "loop-stats": "node tools/loop-stats.js",
-    "sim": "node tools/sim.js"
+    "sim": "node tools/sim.js",
+    "labelcheck": "node tools/labelcheck.js",
+    "submit-check": "node tools/submit-check.js"
   },
   "devDependencies": {
     "vite": "^6.0.0",

@@ -66,6 +66,10 @@ export function runQa({ paths = PATHS } = {}) {
     '',
   ].join('\n');
   writeFile(path.join(paths.outDir, 'qa.md'), md);
+  // 파일 목록(Data Sheet 의 근거). 세션 = 날짜 + 장소
+  writeFile(path.join(paths.outDir, 'manifest.csv'), ['file,date,place,person,class,style,n,platform,samples,hz,gaps,ok,reasons',
+    ...records.map((r) => [r.file, r.meta?.date ?? '', r.meta?.place ?? '', r.meta?.person ?? '', r.meta?.cls ?? '', r.meta?.style ?? '', r.meta?.n ?? '',
+      r.platform ?? '', r.qa?.n ?? '', r.qa ? r.qa.hz.toFixed(1) : '', r.qa?.gaps ?? '', r.ok ? 1 : 0, r.reasons.join(' / ')].join(','))].join('\n') + '\n');
   return { files: records.length, ok: good.length, records };
 }
 
