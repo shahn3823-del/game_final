@@ -10,6 +10,7 @@ export const COUNT = {
   pumpRefractoryMs: 250,   // 이 시간 안의 반복은 무시
   rotAxis: 'rot_gamma',    // 수직축 회전 속도(°/s)
   rotMinDps: 20,           // 이보다 느린 회전은 더하지 않는다
+  turnSign: -1,            // 물줄기 방향용. rot_gamma 가 +일 때 왼쪽 회전(위에서 보아 반시계)이라고 보고 뒤집어 "오른쪽 +"로 만든다. 실제 의자에서 미확인(반대로 돌면 1 로)
   maxDtMs: 100,            // 샘플 간격이 이보다 길면 그 구간의 회전은 더하지 않는다
 };
 
@@ -31,10 +32,10 @@ export function createCounters(cfg = COUNT) {
   let lastPumpT = -Infinity;
   let lastT = null;
 
-  // 샘플 하나 → { pumps: 0|1, deg: 이번 샘플에서 돈 각도, rot: 평활한 회전 속도 }
+  // 샘플 하나 → { pumps: 0|1, deg: 이번 샘플에서 돈 각도(크기), turn: 같은 각도에 방향을 붙인 것(오른쪽 +), rot: 평활한 회전 속도 }
   return function push(sample) {
     const t = sample.t_ms;
-    const out = { pumps: 0, deg: 0, rot: 0 };
+    const out = { pumps: 0, deg: 0, turn: 0, rot: 0 };
     const a = sample[cfg.pumpAxis];
     if (a != null) {
       const sm = pumpSmooth(t, a - longMean(t, a));
@@ -50,6 +51,7 @@ export function createCounters(cfg = COUNT) {
       out.rot = sm;
       const dt = lastT == null ? 0 : t - lastT;
       if (Math.abs(sm) >= cfg.rotMinDps && dt > 0 && dt <= cfg.maxDtMs) out.deg = Math.abs(sm) * dt / 1000;
+      out.turn = Math.sign(sm) * (cfg.turnSign ?? -1) * out.deg;
     }
     lastT = t;
     return out;

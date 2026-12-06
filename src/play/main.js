@@ -56,6 +56,7 @@ stage.addEventListener('pointermove', (e) => {
       let d = (Math.atan2(y - cy, x - cx) - Math.atan2(ptr.y - cy, ptr.x - cx)) * 180 / Math.PI;
       if (d > 180) d -= 360; if (d < -180) d += 360;
       dispatch({ type: 'rotate', deg: Math.abs(d) });
+      dispatch({ type: 'aim', deg: d }); // 시계 방향(오른쪽으로 돌기)이 +. 물줄기가 손가락을 따라 돈다
     }
   } else if (s.scene === 'bus' && !ptr.pushed && x - ptr.x0 >= TOUCH.pushStroke) {
     ptr.pushed = true; dispatch({ type: 'push' });
@@ -72,8 +73,11 @@ addEventListener('keydown', (e) => {
   sound.unlock();
   if (['1', '2', '3'].includes(e.key)) dispatch({ type: 'card', n: Number(e.key) });
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') dispatch(s.scene === 'bus' ? { type: 'push' } : { type: 'pump' });
-  else if (e.key === 'ArrowLeft') dispatch({ type: 'rotate', deg: 45 });
-  else if (e.key === 'ArrowRight') dispatch(s.scene === 'bus' ? { type: 'push' } : { type: 'rotate', deg: 45 });
+  else if (e.key === 'ArrowLeft') { dispatch({ type: 'rotate', deg: 45 }); dispatch({ type: 'aim', deg: -45 }); }
+  else if (e.key === 'ArrowRight') {
+    if (s.scene === 'bus') dispatch({ type: 'push' });
+    else { dispatch({ type: 'rotate', deg: 45 }); dispatch({ type: 'aim', deg: 45 }); }
+  }
 });
 
 // ── 돌리기

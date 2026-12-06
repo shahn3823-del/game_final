@@ -12,6 +12,7 @@ import { createTransport } from '../shared/transport/index.js';
 import { makeState } from '../core/protocol.js';
 import { GAME, initial, reduce, percent, phoneSlots, energyCount, cueOf } from '../core/game.js';
 import { createCounters } from '../core/counters.js';
+import { platformOf, normalizeSample } from '../core/device.js';
 import { GATE, createGate, LOG_COLUMNS, logRow } from '../core/gate.js';
 import { features, FEATURE_NAMES, FEATURE_CFG } from '../core/features.js';
 import { predict, checkModel } from '../core/forest.js';
@@ -20,6 +21,7 @@ import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
 const params = new URLSearchParams(location.search);
 const sim = params.get('sim') === '1';
+document.body.classList.toggle('flip', params.get('flip') === '1'); // 폰 윗부분을 오른쪽으로 거치했을 때
 const room = roomFromUrl(location.search);
 const txKind = transportFromUrl(location.search, import.meta.env.DEV);
 const transport = createTransport({ kind: txKind, room, mqttUrl: CONFIG.mqttUrl, mqttReconnectMs: CONFIG.mqttReconnectMs });
@@ -31,9 +33,11 @@ const st = {
   sample: null, samplesThisSecond: 0, sensorHz: 0, sensor: 'off', tOffset: null,
   ble: 'off', bleDrops: 0,
   awake: false, startedAt: Date.now(),
-  judge: null, degBuzz: 0,
+  judge: null, degBuzz: 0, aim: 0, flat: null,
   log: [],
 };
+// 기기 종류(아이폰과 갤럭시는 가속도 부호가 반대). ?device=ios|android 로 직접 고를 수 있다
+const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 transport.onStatus((s) => { st.tx = s; });
 
 let game = initial();
@@ -62,11 +66,13 @@ else {
 
 document.getElementById('app').innerHTML = `
   <div class="ring" id="ring"><b id="g-pct">0%</b></div>
-  <div class="slots"><div class="slot"></div><div class="slot"></div></div>
-  <p class="note" id="g-msg"></p>
-  <div class="setup">
-    <button id="btn-sensor">센서 허용</button>
-    <button id="btn-ble">카드 리더 연결</button>
+  <div class="side">
+    <div class="slots"><div class="slot"></div><div class="slot"></div></div>
+    <p class="note" id="g-msg"></p>
+    <div class="setup">
+      <button id="btn-sensor">센서 허용</button>
+      <button id="btn-ble">카드 리더 연결</button>
+    </div>
   </div>
   <details class="staff"${sim ? ' open' : ''}>
     <summary>조원용</summary>
@@ -74,7 +80,7 @@ document.getElementById('app').innerHTML = `
       <button data-card="1">카드 1 영차영차</button><button data-card="3">카드 3 물이퐁퐁</button>
       <button data-card="2">카드 2 똥버스</button><button id="btn-skip">비상 통과</button>
       <button id="btn-reset">처음으로</button><button id="btn-log">기록 내려받기</button>
-      ${sim ? '<button id="sim-pump">(sim) 영차 1번</button><button id="sim-spin">(sim) 회전 90°</button>' : ''}
+      ${sim ? '<button id="sim-pump">(sim) 영차 1번</button><button id="sim-spin">(sim) 오른쪽 90°</button><button id="sim-spin-l">(sim) 왼쪽 90°</button>' : ''}
     </div>
     <dl class="status">
       <dt>센서</dt><dd id="s-sensor">꺼짐</dd>
@@ -91,8 +97,11 @@ const $ = (id) => document.getElementById(id);
 const say = (text) => { $('s-msg').textContent = text; };
 
 // ── 센서 (버튼 클릭 안에서만 허용 요청)
-function onSample(sample) {
-  st.sample = sample; st.samplesThisSecond += 1; st.sensor = 'on';
+function onSample(raw) {
+  // 받은 값(raw)은 그대로 두고, 기기 차이를 맞춘 복사본으로 세고 판단한다(core/device.js)
+  const sample = normalizeSample(raw, platform);
+  st.sample = raw; st.samplesThisSecond += 1; st.sensor = 'on';
+  st.flat = sample.az_g; // 가로로 평평하게 눕혔으면 맞춘 뒤 약 +9.8
   // 문지기는 폰 시계(performance.now)로 본다. 센서 시각과의 차이는 첫 샘플에서 한 번 잰다. 센서 값은 그대로
   if (st.tOffset == null) st.tOffset = performance.now() - sample.t_ms;
   const c = counters(sample);
@@ -101,6 +110,7 @@ function onSample(sample) {
   while (recent.length && sample.t_ms - recent[0].t_ms > FEATURE_CFG.windowMs) recent.shift();
   // 동작이 읽힌 순간의 진동은 문지기와 무관하게 바로
   if (c.pumps) navigator.vibrate?.(30);
+  st.aim += c.turn; // 물줄기 방향(오른쪽 +). 게임 시간마다 모아서 넣는다
   st.degBuzz += c.deg;
   if (st.degBuzz >= GAME.jetDeg) { st.degBuzz -= GAME.jetDeg; navigator.vibrate?.(30); }
 }
@@ -154,7 +164,8 @@ $('btn-log').addEventListener('click', () => {
 });
 // sim: 문지기를 거치지 않고 곧바로 인정한다(노트북에서 흐름만 볼 때)
 $('sim-pump')?.addEventListener('click', () => dispatch({ type: 'pump' }));
-$('sim-spin')?.addEventListener('click', () => dispatch({ type: 'rotate', deg: 90 }));
+$('sim-spin')?.addEventListener('click', () => { dispatch({ type: 'rotate', deg: 90 }); dispatch({ type: 'aim', deg: 90 }); });
+$('sim-spin-l')?.addEventListener('click', () => { dispatch({ type: 'rotate', deg: 90 }); dispatch({ type: 'aim', deg: -90 }); });
 
 // ── 판단: judgeMs 마다 문지기에 묻고, 인정된 만큼만 게임에 넣는다. 한 번에 loop_log 한 줄
 setInterval(() => {
@@ -177,6 +188,7 @@ setInterval(() => {
 let lastTick = performance.now();
 setInterval(() => {
   const now = performance.now();
+  if (st.aim) { dispatch({ type: 'aim', deg: st.aim }); st.aim = 0; }
   dispatch({ type: 'tick', dt: Math.min(250, now - lastTick) });
   lastTick = now;
 }, CONFIG.tickMs);
@@ -214,7 +226,7 @@ setInterval(() => {
   const s = st.sample;
   $('s-sensor').textContent = st.sensor === 'off' ? '꺼짐'
     : st.sensor === 'waiting' ? '허용됨, 값 기다리는 중'
-    : `${st.sensorHz}Hz · 가속 ${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
+    : `${platform} · ${Math.abs(st.flat ?? 0) < 7 ? '눕히지 않음' : st.flat > 0 ? '평평' : '뒤집힘(기기 확인)'} · ${st.sensorHz}Hz · 가속${f(s.ax_g)} ${f(s.ay_g)} ${f(s.az_g)} · 회전 ${f(s.rot_alpha)} ${f(s.rot_beta)} ${f(s.rot_gamma)}${st.awake ? '' : ' · 화면 켜 두기 안 됨'}`;
   const j = st.judge;
   $('s-gate').textContent = !j ? '-' : `요청 ${j.cue ?? '없음'} · 규칙 ${j.ruleLabel} · ${j.open ? '열림' : '닫힘'}(${j.reason}) · 모델 ${modelNote}${j.modelLabel ? ` ${j.modelLabel} ${j.modelP.toFixed(2)}` : ''} · 기록 ${st.log.length}줄`;
   $('s-ble').textContent = `${BLE_TEXT[st.ble] ?? st.ble}${st.bleDrops ? ` · 끊긴 횟수 ${st.bleDrops}` : ''}`;

@@ -13,19 +13,21 @@
 
 /* ── 영차영차 */
 #y-tower { left: 960px; top: 550px; height: 250px; transform: translate(-50%, -100%); }
-#world { position: absolute; inset: 0; perspective: 700px; perspective-origin: 960px 540px; }
-#world * { position: absolute; transform-style: preserve-3d; }
-#world .plane { left: -3040px; width: 8000px; height: 6000px; top: 800px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg); background: #E7DFCB; }
-#world .road { left: -120px; width: 2160px; top: 800px; height: 7000px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg); background: #7C8480; }
-#world .centerline { left: 948px; width: 24px; top: 800px; height: 7000px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg) translateZ(1px); background: #FFD84A; }
-#world .dash { width: 22px; height: 220px; top: 800px; transform-origin: 50% 0; background: #FFFDF6; }
-#world .fac { border-radius: 6px; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .05); }
-#world .fac i { background: #FFFDF6; opacity: .9; border-radius: 4px; }
+/* 성능: 창문은 벽에 납작하게 붙여 한 층으로 그린다(전에는 창문마다 3D 층이 하나씩 생겼다).
+   땅·길은 한 가지 색이라 작게 그려 10배로 늘린다(8000×6000 같은 큰 판을 그리지 않게).
+   움직이는 것(건물·점선)은 will-change 로 한 번만 그려 두고 옮기기만 한다. */
+#world { position: absolute; inset: 0; perspective: 700px; perspective-origin: 960px 540px; contain: strict; }
+#world * { position: absolute; }
+#world .plane { left: 560px; width: 800px; height: 600px; top: 800px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg) scale(10); background: #E7DFCB; }
+#world .road { left: 852px; width: 216px; top: 800px; height: 700px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg) scale(10); background: #7C8480; }
+#world .centerline { left: 948px; width: 24px; top: 800px; height: 700px; transform-origin: 50% 0; transform: translateZ(600px) rotateX(-90deg) translateZ(1px) scaleY(10); background: #FFD84A; }
+#world .dash { width: 22px; height: 220px; top: 800px; transform-origin: 50% 0; background: #FFFDF6; will-change: transform; }
+#world .fac { border-radius: 6px; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .05); will-change: transform, opacity; }
 #y-dash { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 #y-dash > img { position: absolute; left: 210px; top: 768px; width: 1500px; }
 #y-needle { position: absolute; left: 952px; top: 822px; width: 12px; height: 114px; border-radius: 6px; background: #E8532B; transform-origin: 50% 100%; }
 #y-hub { position: absolute; left: 940px; top: 918px; width: 36px; height: 36px; border-radius: 50%; background: #FFFDF6; }
-#y-marker { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #E8532B; border: 5px solid #FFFDF6; }
+#y-marker { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #E8532B; border: 5px solid #FFFDF6; }
 #y-energy { position: absolute; left: 1167px; top: 845px; width: 385px; height: 161px; display: grid; place-content: center; gap: 12px; color: #FFFDF6; text-align: center; font-size: 30px; }
 #y-energy .cells { display: flex; gap: 12px; }
 #y-energy .cells b { width: 68px; height: 50px; border-radius: 12px; border: 4px solid #FFFDF6; opacity: .45; }
@@ -42,14 +44,17 @@
 .crop { position: absolute; transform: translate(-50%, -100%); transform-origin: 50% 100%; }
 .crop.pop { animation: pop .3s; }
 @keyframes pop { from { scale: .8; } to { scale: 1; } }
-#w-jet { left: 686px; top: 146px; height: 620px; opacity: 0; }
-#w-jet.on { animation: jet 1.2s ease-out; }
-@keyframes jet {
-  0% { opacity: 1; clip-path: inset(100% 0 0 0); }
-  30% { opacity: 1; clip-path: inset(0 0 0 0); }
-  80% { opacity: 1; clip-path: inset(0 0 0 0); }
-  100% { opacity: 0; clip-path: inset(0 0 0 0); }
-}
+/* 물줄기: 회전이 인정되는 동안 계속 나온다. 켜질 때 꼭지에서 뻗어 나가고, 꺼질 때 흐려진다. 방향은 scenes.js 가 정한다 */
+#w-jet { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity .3s; }
+#w-jet path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .35s ease-out; }
+#w-jet g { opacity: 0; transition: opacity .2s; }
+#w-jet.on { opacity: 1; }
+#w-jet.on path { stroke-dashoffset: 0; }
+#w-jet.on g { opacity: 1; transition: opacity .2s .3s; }
+#w-jet.on g circle { animation: drip .5s ease-in-out infinite alternate; }
+#w-jet.on g circle:nth-child(2) { animation-delay: .17s; }
+#w-jet.on g circle:nth-child(3) { animation-delay: .33s; }
+@keyframes drip { to { translate: 0 14px; } }
 #w-hose { left: 960px; top: 1080px; height: 330px; transform: translate(-50%, -100%); }
 .fly { position: absolute; width: 150px; margin: -75px 0 0 -75px; }
 #w-ring { position: absolute; left: 960px; top: 620px; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; transition: opacity .3s; }
@@ -59,10 +64,13 @@
 /* ── 똥버스 */
 #b-move { position: absolute; inset: 0; }
 #b-move.go { transform: translateX(1500px); transition: transform 1.5s cubic-bezier(.6, 0, .9, .5) .4s; }
-#b-bus { left: 990px; top: 382px; width: 900px; animation: breathe 2.4s ease-in-out infinite; }
-@keyframes breathe { 50% { margin-top: -6px; } }
+/* 버스·지붕 판·찬 칸이 한 덩어리로 숨쉰다(따로 움직이면 칸이 어긋나 보인다) */
+#b-body { position: absolute; inset: 0; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: translateY(-6px); } }
+#b-bus { left: 990px; top: 382px; width: 900px; }
 #b-gauge { left: 1290px; top: 305px; width: 300px; }
-.b-slot { position: absolute; top: 325px; width: 66px; height: 66px; margin-left: -33px; opacity: 0; transition: opacity .2s; }
+/* 찬 칸: 점선 원(지름 74px)에 꼭 맞게. 그림이 정사각형이 아니라 높이는 비율대로 둔다 */
+.b-slot { position: absolute; top: 356px; width: 74px; translate: -50% -50%; opacity: 0; transition: opacity .2s; }
 .b-slot.on { opacity: 1; animation: pop .3s; }
 #b-lines { left: 660px; top: 560px; width: 300px; opacity: 0; }
 #b-move.go #b-lines { opacity: 1; transition: opacity .3s .4s; }

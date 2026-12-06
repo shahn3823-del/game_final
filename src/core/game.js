@@ -12,6 +12,7 @@ export const GAME = {
   driveGoal: 18000,      // 남산타워까지 거리(px). 영차 약 40번
   jetDeg: 90,            // 이만큼 돌 때마다 물줄기 1번
   waterGoalDeg: 1800,    // 수확까지 회전량(다섯 바퀴, 시작값. 실제 의자에서 조정)
+  sprayHoldMs: 900,      // 회전이 인정된 뒤 물이 계속 나오는 시간(판단 간격 0.5초보다 길어야 끊기지 않는다)
   pushPumps: 2,          // 똥버스 앞에서 이만큼 밀면 전달 시작
   boltMs: 1200,          // 번개 1개가 날아가는 시간
   departAfterMs: 500,    // 두 칸이 찬 뒤 출발까지
@@ -28,7 +29,8 @@ export function initial() {
     scene: 'bus', phase: 'wait',
     energy: { yeongcha: false, water: false },
     y: { p: 0, dist: 0, speed: 0, pumps: 0 },
-    w: { p: 0, deg: 0, jets: 0 },
+    // aim = 물줄기 방향(°, 오른쪽으로 돌면 +, 누적). 그림용이고 진행이 아니다. spray = 물이 더 나올 시간(ms)
+    w: { p: 0, deg: 0, jets: 0, aim: 0, spray: 0 },
     delivered: 0, phaseMs: 0, pushes: 0,
     idleMs: 0, hint: false,
     toast: null, toastId: 0, toastMs: 0,
@@ -85,9 +87,15 @@ function onRotate(s, deg) {
   if (s.scene !== 'water' || s.phase === 'done' || !(deg > 0)) return s;
   const total = Math.min(GAME.waterGoalDeg, s.w.deg + deg);
   const p = total / GAME.waterGoalDeg;
-  let next = active({ ...s, phase: 'play', w: { deg: total, p, jets: Math.floor(total / GAME.jetDeg) } });
+  let next = active({ ...s, phase: 'play', w: { ...s.w, deg: total, p, jets: Math.floor(total / GAME.jetDeg), spray: GAME.sprayHoldMs } });
   if (p >= 1) next = { ...next, phase: 'done', phaseMs: 0, energy: { ...next.energy, water: true } };
   return next;
+}
+
+// 물줄기 방향만 돌린다(오른쪽 +). 진행·안내 시간은 건드리지 않는다: 인정되지 않은 회전으로는 아무것도 오르지 않는다
+function onAim(s, deg) {
+  if (s.scene !== 'water' || s.phase === 'done' || !Number.isFinite(deg) || deg === 0) return s;
+  return { ...s, w: { ...s.w, aim: s.w.aim + deg } };
 }
 
 function onPush(s) {
@@ -108,6 +116,7 @@ function onTick(s, dt) {
     n.y = { ...n.y, dist, speed: speed < 1 ? 0 : speed, p: dist / GAME.driveGoal };
     if (n.y.p >= 1) n = { ...n, phase: 'done', phaseMs: 0, y: { ...n.y, speed: 0 }, energy: { ...n.energy, yeongcha: true } };
   }
+  if (n.w.spray > 0) n.w = { ...n.w, spray: Math.max(0, n.w.spray - dt) };
   if (n.scene === 'bus') {
     if (n.phase === 'deliver') {
       n.delivered = Math.min(2, Math.floor(n.phaseMs / GAME.boltMs));
@@ -133,7 +142,7 @@ function onSkip(s) {
     return { ...s, phase: 'done', phaseMs: 0, y: { ...s.y, p: 1, dist: GAME.driveGoal, speed: 0 }, energy: { ...s.energy, yeongcha: true } };
   }
   if (s.scene === 'water' && s.phase !== 'done') {
-    return { ...s, phase: 'done', phaseMs: 0, w: { p: 1, deg: GAME.waterGoalDeg, jets: Math.floor(GAME.waterGoalDeg / GAME.jetDeg) }, energy: { ...s.energy, water: true } };
+    return { ...s, phase: 'done', phaseMs: 0, w: { ...s.w, p: 1, deg: GAME.waterGoalDeg, jets: Math.floor(GAME.waterGoalDeg / GAME.jetDeg), spray: 0 }, energy: { ...s.energy, water: true } };
   }
   return onPush(s);
 }
@@ -151,6 +160,7 @@ export function reduce(s, ev) {
     case 'card': return onCard(s, ev.n);
     case 'pump': return onPump(s);
     case 'rotate': return onRotate(s, ev.deg);
+    case 'aim': return onAim(s, ev.deg);
     case 'push': return onPush(s);
     case 'tick': return onTick(s, ev.dt);
     case 'skip': return onSkip(s);
