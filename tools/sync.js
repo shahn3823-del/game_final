@@ -37,4 +37,9 @@ const inDrive = new Set(index.map((r) => r[0]));
 const localOnly = fs.readdirSync(RAW).filter((f) => f.endsWith('.csv') && !inDrive.has(f));
 console.log(`드라이브 ${index.length}개 · 새로 받음 ${got}개 · 실패 ${failed.length}개 · 이 PC 에만 있음 ${localOnly.length}개`);
 for (const f of failed) console.log(`  실패 ${f}`);
-for (const f of localOnly) console.log(`  이 PC 에만: ${f} (드라이브에서 지워졌거나 휴지통)`);
+// --prune: 드라이브에서 지워진(휴지통 포함) 파일을 이 PC 에서도 지운다. 드라이브가 기준이다
+const prune = process.argv.includes('--prune');
+for (const f of localOnly) {
+  if (prune) fs.unlinkSync(path.join(RAW, f));
+  console.log(`  이 PC 에만: ${f} (드라이브에서 지워졌거나 휴지통)${prune ? ' → 지움' : ''}`);
+}
