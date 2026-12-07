@@ -9,6 +9,7 @@ import { keepAwake } from '../phone/wakelock.js';
 import { RECORD, CLASSES, STYLES, PEOPLE, SEQ, seqPlan, fileName, cueAt, toCsv, qa } from '../core/recording.js';
 import { platformOf, normalizeSample } from '../core/device.js';
 import { PLACE, level, checkPush, checkTurn, tiltSummary } from '../core/placement.js';
+import { seqCheck } from '../core/seqcheck.js';
 import { putFile, allFiles, clearFiles } from './store.js';
 import { parseSetup, setupHash, cleanUp, cleanNames, labelOf, DEFAULTS, mergeSetup } from './setup.js';
 
@@ -263,10 +264,15 @@ function finish() {
   show('done');
   beep(1320, 300); navigator.vibrate?.([200, 100, 200]);
   const r = qa(st.samples);
-  const tilt = tiltSummary(st.samples.map((s) => normalizeSample(s, platform)));
+  const norm = st.samples.map((s) => normalizeSample(s, platform));
+  const tilt = tiltSummary(norm);
+  // 4동작 녹화면 구간마다 지시한 동작이 실제로 들어 있는지 본다(core/seqcheck.js). 나쁘면 다시 녹화를 권한다.
+  st.check = isSeq() && r.ok ? seqCheck(norm, st.n) : null;
+  const checkHtml = !st.check ? '' : `<div class="check ${st.check.ok ? 'good' : 'bad'}"><b>${st.check.ok ? '동작 확인: 좋아요 ✓ 저장하세요' : '동작 확인: 다시 녹화하세요 ✗'}</b>${st.check.items.map((it) => `<br>${it.ok ? (it.warn ? '△' : '✓') : '✗'} ${nameOf(it.cls)}: ${it.text}`).join('')}</div>`;
+  $('btn-save').textContent = st.check && !st.check.ok ? '그래도 저장' : '저장';
   const flatLine = tilt.meanTilt == null ? '' : `<br>자세: 평균 기울기 ${tilt.meanTilt.toFixed(0)}° · 평평했던 비율 ${(tilt.flatRatio * 100).toFixed(0)}%${tilt.meanTilt > 90 ? ' · <b>뒤집힘</b>' : ''}`;
   const seqLine = isSeq() ? `<br>순서: ${seqPlan(st.n).order.join(' → ')} · ${seqPlan(st.n).intensity}` : '';
-  $('result').innerHTML = `${r.ok ? '좋아요' : '<b>다시 녹화하세요</b>'}: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${r.reasons.length ? `<br>${r.reasons.join(' · ')}` : ''}${flatLine}${seqLine}<br>동작을 틀렸거나 늦게 시작했으면 버리고 다시 해요(라벨은 시간으로만 붙어요).`;
+  $('result').innerHTML = `${r.ok ? '좋아요' : '<b>다시 녹화하세요</b>'}: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${r.reasons.length ? `<br>${r.reasons.join(' · ')}` : ''}${flatLine}${seqLine}${checkHtml}<br>동작을 틀렸거나 늦게 시작했으면 버리고 다시 해요(라벨은 시간으로만 붙어요).`;
   $('btn-save').disabled = !r.ok;
 }
 
@@ -346,6 +352,7 @@ $('btn-clear').addEventListener('click', async () => {
 });
 
 $('btn-save').addEventListener('click', () => {
+  if (st.check && !st.check.ok && !window.confirm('동작 확인에서 ✗가 나왔어요. 다시 녹화하는 게 좋아요.\n그래도 이 파일을 저장할까요?')) return;
   const name = nextName();
   const text = toCsv(st.samples);
   download(name, text);

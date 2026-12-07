@@ -43,3 +43,8 @@
 .record .tally { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--paper); border-radius: 12px; font-variant-numeric: tabular-nums; }
 .record .tally th, .record .tally td { padding: 5px 4px; text-align: center; font-weight: 400; }
 .record .tally th { opacity: .6; }
+
+/* 녹화 직후 동작 확인 */
+.check { margin: 10px 0; padding: 10px 12px; border-radius: 10px; border: 2px solid; line-height: 1.6; }
+.check.good { border-color: #2e9e5b; background: #e9f7ee; color: #14532d; }
+.check.bad { border-color: #d64545; background: #fdecec; color: #7f1d1d; }
