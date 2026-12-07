@@ -134,11 +134,8 @@ function drawForm() {
   $('file').textContent = nextName();
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   $('s-count').textContent = `${total}개 (이 폰 기준)`;
-  $('tally').innerHTML = `<tr><th></th><th>${CLASSES.length}동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
-    const mix = counts[`${p}_${x.id}_mix`] ?? 0;
-    const onoff = counts[`${p}_${x.id}_onoff`] ?? 0;
-    return `<td>${mix}${onoff ? `+${onoff}` : ''}</td>`;
-  }).join('')}</tr>`).join('')}`;
+  // 녹화는 "4동작 한 번에"만 하므로 사람별 파일 수만 보여 준다(동작별 칸은 뺌)
+  $('tally').innerHTML = `<tr><th></th><th>녹화한 파일 (목표 12)</th></tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0} / 12</td></tr>`).join('')}`;
 }
 [['f-place', 'place'], ['f-person', 'person'], ['f-cls', 'cls'], ['f-style', 'style']].forEach(([id, k]) => {
   $(id).addEventListener('change', () => { pick[k] = $(id).value; persist(); drawForm(); });
