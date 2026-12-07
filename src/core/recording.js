@@ -5,10 +5,12 @@
 export const RECORD = {
   durationMs: 60000,   // 파일 1개 길이
   countdownMs: 3000,   // 시작 전 준비 시간
-  minHz: 45,           // 이보다 느리면 제외
+  // 12/7 사용자 결정: 각자 폰이라 품질이 고르지 않다. "아예 못 쓰는 것"만 빼도록 기준을 낮췄다
+  //   (전: 45Hz, 끊김 2번, 0.95). 녹화 화면·학습 도구·드라이브 스크립트(tools/drive-upload.gs)가 같은 값을 쓴다.
+  minHz: 30,           // 이보다 느리면 제외
   gapMs: 200,          // 이보다 긴 끊김을 센다
-  maxGaps: 2,          // 끊김이 이보다 많으면(3회 이상) 제외
-  minFillRatio: 0.95,  // 녹화 길이가 durationMs 의 이 비율보다 짧으면 제외
+  maxGaps: 10,         // 끊김이 이보다 많으면 제외
+  minFillRatio: 0.9,   // 녹화 길이가 durationMs 의 이 비율(54초)보다 짧으면 제외
 };
 
 export const COLUMNS = ['t_ms', 'ax_g', 'ay_g', 'az_g', 'ax', 'ay', 'az', 'rot_alpha', 'rot_beta', 'rot_gamma', 'interval_ms'];

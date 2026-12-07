@@ -60,19 +60,20 @@ describe('품질 검사', () => {
     expect(Math.round(r.hz)).toBe(60);
     expect(r.gaps).toBe(0);
   });
-  it('45Hz 미만은 제외', () => {
-    const r = qa(fake(RECORD.durationMs, 30));
+  it('기준(RECORD.minHz)보다 느리면 제외, 조금 빠르면 통과', () => {
+    const r = qa(fake(RECORD.durationMs, RECORD.minHz - 5));
     expect(r.ok).toBe(false);
     expect(r.reasons.join()).toContain('샘플링');
+    expect(qa(fake(RECORD.durationMs, RECORD.minHz + 5)).ok).toBe(true);
   });
-  it('200ms 넘는 끊김이 3번 이상이면 제외, 2번까지는 통과', () => {
+  it('200ms 넘는 끊김이 RECORD.maxGaps 번까지는 통과, 넘으면 제외', () => {
     const cut = (s, at) => s.filter((x) => { const t = x.t_ms - s[0].t_ms; return !(t > at && t < at + 300); });
     let s = fake(RECORD.durationMs);
-    s = cut(cut(s, 10000), 20000);
-    expect(qa(s).gaps).toBe(2);
+    for (let i = 0; i < RECORD.maxGaps; i++) s = cut(s, 2000 + i * 2000);
+    expect(qa(s).gaps).toBe(RECORD.maxGaps);
     expect(qa(s).ok).toBe(true);
-    s = cut(s, 30000);
-    expect(qa(s).gaps).toBe(3);
+    s = cut(s, 2000 + RECORD.maxGaps * 2000);
+    expect(qa(s).gaps).toBe(RECORD.maxGaps + 1);
     expect(qa(s).ok).toBe(false);
   });
   it('짧은 녹화, 빈 녹화, 회전 값이 없는 녹화는 제외', () => {

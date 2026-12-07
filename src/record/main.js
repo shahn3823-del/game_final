@@ -133,9 +133,24 @@ function drawForm() {
   }
   $('file').textContent = nextName();
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  $('s-count').textContent = `${total}개 (이 폰 기준)`;
-  // 녹화는 "4동작 한 번에"만 하므로 사람별 파일 수만 보여 준다(동작별 칸은 뺌)
-  $('tally').innerHTML = `<tr><th></th><th>녹화한 파일</th></tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}개</td></tr>`).join('')}`;
+  $('s-count').textContent = `${total}개 (이 폰에서)`;
+  drawTally();
+}
+// 전체 현황표: 드라이브에 실제로 올라온 파일을 사람별로 센 것(모든 폰 합계). 못 받아 오면 이 폰에서 센 것을 보여 준다
+let board = null; // { people: { P1: { ok, bad } }, at }
+function drawTally() {
+  const rows = people().map((p) => ({ p, ok: board ? (board.people[p]?.ok ?? 0) : (counts[`${p}_${SEQ.cls}_seq`] ?? 0), bad: board?.people[p]?.bad ?? 0 }))
+    .sort((a, b) => b.ok - a.ok);
+  const head = board ? `전체 현황 (드라이브 기준 · ${new Date(board.at).toLocaleTimeString()})` : '이 폰에서 녹화한 파일 (전체 현황을 못 받아 왔어요)';
+  $('tally').innerHTML = `<tr><th colspan="3">${head} <button id="btn-board" type="button">↻</button></th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><th>${labelOf(r.p, cfg.names)}</th><td><b>${r.ok}개</b>${r.bad ? ` <small>(못 쓰는 것 ${r.bad})</small>` : ''}</td></tr>`).join('')}`;
+  $('btn-board').addEventListener('click', loadBoard);
+}
+async function loadBoard() {
+  if (!cfg.up) return;
+  try {
+    const j = await (await fetch(cfg.up)).json();
+    if (j.ok && j.people) { board = { people: j.people, at: j.at ?? Date.now() }; drawTally(); }
+  } catch { /* 못 받아 오면 이 폰 기준 표를 그대로 둔다 */ }
 }
 [['f-place', 'place'], ['f-person', 'person'], ['f-cls', 'cls'], ['f-style', 'style']].forEach(([id, k]) => {
   $(id).addEventListener('change', () => { pick[k] = $(id).value; persist(); drawForm(); });
@@ -266,8 +281,12 @@ function finish() {
   // 품질 점검(센서 끊김, 동작 확인 core/seqcheck.js)은 학습 전에 tools 쪽에서 한다.
   const flatLine = tilt.meanTilt == null ? '' : `<br>자세: 평균 기울기 ${tilt.meanTilt.toFixed(0)}° · 평평했던 비율 ${(tilt.flatRatio * 100).toFixed(0)}%${tilt.meanTilt > 90 ? ' · <b>뒤집힘</b>' : ''}`;
   const seqLine = isSeq() ? `<br>순서: ${seqPlan(st.n).order.join(' → ')} · ${seqPlan(st.n).intensity}` : '';
-  $('result').innerHTML = `녹화 끝: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${flatLine}${seqLine}<br>동작을 틀렸거나 늦게 시작했으면 버리고 다시 해요(라벨은 시간으로만 붙어요).`;
-  $('btn-save').disabled = r.n === 0;
+  // 쓸 수 있는지만 바로 알려 준다(기준은 core/recording.js 의 RECORD, 느슨함). 못 쓰는 파일은 저장하지 않는다
+  const verdict = r.ok
+    ? '<div class="check good"><b>쓸 수 있어요 ✓ 저장하세요</b></div>'
+    : `<div class="check bad"><b>못 쓰는 파일이에요 ✗ 다시 녹화해요</b><br>${r.reasons.join(' · ')}<br>녹화 중에는 화면을 켜 두고, 절전 모드를 끄고, 다른 앱으로 넘어가지 마세요.</div>`;
+  $('result').innerHTML = `${verdict}녹화 끝: ${(r.durationMs / 1000).toFixed(1)}초 · ${r.n}샘플 · ${r.hz.toFixed(1)}Hz · 끊김 ${r.gaps}번(가장 긴 ${Math.round(r.maxGapMs)}ms)${flatLine}${seqLine}<br>동작을 틀렸거나 늦게 시작했으면 버리고 다시 해요(라벨은 시간으로만 붙어요).`;
+  $('btn-save').disabled = !r.ok;
 }
 
 function download(name, text) {
@@ -302,6 +321,7 @@ async function upload(item) {
   } catch { item.up = 'fail'; }
   putFile(item).catch(() => {});
   drawBox();
+  if (item.up === 'ok') loadBoard();
   return item.up === 'ok';
 }
 $('btn-retry').addEventListener('click', async () => {
@@ -409,4 +429,5 @@ document.addEventListener('visibilitychange', () => {
 
 drawPeople();
 drawForm();
+loadBoard();
 requestAnimationFrame(frame);

@@ -15,14 +15,51 @@ function doPost(e) {
     const folder = DriveApp.getFolderById(FOLDER_ID);
     // 같은 이름이 있으면 덮어쓰지 않고 시각을 붙인다(두 폰이 같은 번호로 올릴 수 있다)
     const saved = folder.getFilesByName(name).hasNext() ? name.replace(/\.csv$/, '_dup' + Date.now() + '.csv') : name;
-    folder.createFile(saved, text, 'text/csv');
+    const file = folder.createFile(saved, text, 'text/csv');
+    file.setDescription(usable(text) ? 'ok' : 'bad');
     return out({ ok: true, name: saved });
   } catch (err) {
     return out({ ok: false, error: String(err) });
   }
 }
 
-function doGet() { return out({ ok: true, hint: 'POST only' }); }
+// 녹화 화면의 "전체 현황": 사람별로 올라온 파일 수(쓸 수 있는 것 / 못 쓰는 것). 파일 내용은 내보내지 않는다.
+// 쓸 수 있는지는 파일 설명에 'ok'/'bad'로 적어 둔다(처음 한 번만 파일을 읽는다).
+// 기준은 src/core/recording.js 의 RECORD 와 같은 값(길이, Hz). 끊김 횟수는 여기서 보지 않는다.
+const MIN_MS = 54000;
+const MIN_HZ = 30;
+function doGet() {
+  try {
+    const it = DriveApp.getFolderById(FOLDER_ID).getFiles();
+    const people = {};
+    while (it.hasNext()) {
+      const f = it.next();
+      const m = /^\d{4}_[^_]+_(P\d+)_all_seq_\d+(?:_dup\d+)?\.csv$/.exec(f.getName());
+      if (!m) continue;
+      let d = f.getDescription();
+      if (d !== 'ok' && d !== 'bad') { d = usable(f.getBlob().getDataAsString()) ? 'ok' : 'bad'; f.setDescription(d); }
+      const p = people[m[1]] || (people[m[1]] = { ok: 0, bad: 0 });
+      p[d] += 1;
+    }
+    return out({ ok: true, people: people, at: Date.now() });
+  } catch (err) {
+    return out({ ok: false, error: String(err) });
+  }
+}
+
+function usable(text) {
+  const lines = text.split('\n');
+  let first = null; let last = null; let n = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const t = parseFloat(lines[i]);
+    if (isNaN(t)) continue;
+    if (first === null) first = t;
+    last = t; n += 1;
+  }
+  if (n < 2) return false;
+  const dur = last - first;
+  return dur >= MIN_MS && (n - 1) / (dur / 1000) >= MIN_HZ;
+}
 
 function out(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
