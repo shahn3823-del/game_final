@@ -34,7 +34,8 @@ function doGet() {
     const people = {};
     while (it.hasNext()) {
       const f = it.next();
-      const m = /^\d{4}_[^_]+_(P\d+)_all_seq_\d+(?:_dup\d+)?\.csv$/.exec(f.getName());
+      if (f.isTrashed()) continue;
+      const m =/^\d{4}_[^_]+_(P\d+)_all_seq_\d+(?:_dup\d+)?\.csv$/.exec(f.getName());
       if (!m) continue;
       let d = f.getDescription();
       if (d !== 'ok' && d !== 'bad') { d = usable(f.getBlob().getDataAsString()) ? 'ok' : 'bad'; f.setDescription(d); }
@@ -45,6 +46,19 @@ function doGet() {
   } catch (err) {
     return out({ ok: false, error: String(err) });
   }
+}
+
+// 정리용(웹에서 부를 수 없다. 편집기에서 직접 실행): 못 쓰는 파일('bad')을 휴지통으로 옮기고 이름을 로그에 남긴다
+function trashBad() {
+  const it = DriveApp.getFolderById(FOLDER_ID).getFiles();
+  const names = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed() || f.getDescription() !== 'bad') continue;
+    names.push(f.getName());
+    f.setTrashed(true);
+  }
+  Logger.log('trashed ' + names.length + ': ' + names.join(', '));
 }
 
 function usable(text) {

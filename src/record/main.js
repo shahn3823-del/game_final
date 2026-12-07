@@ -139,18 +139,23 @@ function drawForm() {
 // 전체 현황표: 드라이브에 실제로 올라온 파일을 사람별로 센 것(모든 폰 합계). 못 받아 오면 이 폰에서 센 것을 보여 준다
 let board = null; // { people: { P1: { ok, bad } }, at }
 function drawTally() {
-  const rows = people().map((p) => ({ p, ok: board ? (board.people[p]?.ok ?? 0) : (counts[`${p}_${SEQ.cls}_seq`] ?? 0), bad: board?.people[p]?.bad ?? 0 }))
-    .sort((a, b) => b.ok - a.ok);
-  const head = board ? `전체 현황 (드라이브 기준 · ${new Date(board.at).toLocaleTimeString()})` : '이 폰에서 녹화한 파일 (전체 현황을 못 받아 왔어요)';
-  $('tally').innerHTML = `<tr><th colspan="3">${head} <button id="btn-board" type="button">↻</button></th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><th>${labelOf(r.p, cfg.names)}</th><td><b>${r.ok}개</b>${r.bad ? ` <small>(못 쓰는 것 ${r.bad})</small>` : ''}</td></tr>`).join('')}`;
+  // 숫자는 항상 드라이브에서 온다(12/7 사용자 결정). 이 폰에서 센 개수로 대신하지 않는다. 쓸 수 있는 파일만 센다
+  const rows = people().map((p) => ({ p, ok: board?.people[p]?.ok })).sort((a, b) => (b.ok ?? 0) - (a.ok ?? 0));
+  const head = boardState === 'loading' ? '전체 현황 · 드라이브에서 불러오는 중…'
+    : board ? `전체 현황 (드라이브 기준 · ${new Date(board.at).toLocaleTimeString()})`
+      : '전체 현황 · 드라이브에서 못 불러왔어요. ↻ 를 눌러요';
+  $('tally').innerHTML = `<tr><th colspan="3">${head} <button id="btn-board" type="button">↻</button></th></tr>${rows.map((r, i) => `<tr><td>${board ? i + 1 : ''}</td><th>${labelOf(r.p, cfg.names)}</th><td><b>${r.ok == null ? (board ? '0개' : '–') : `${r.ok}개`}</b></td></tr>`).join('')}`;
   $('btn-board').addEventListener('click', loadBoard);
 }
+let boardState = 'idle';
 async function loadBoard() {
-  if (!cfg.up) return;
+  if (!cfg.up || boardState === 'loading') return;
+  boardState = 'loading'; drawTally();
   try {
     const j = await (await fetch(cfg.up)).json();
-    if (j.ok && j.people) { board = { people: j.people, at: j.at ?? Date.now() }; drawTally(); }
-  } catch { /* 못 받아 오면 이 폰 기준 표를 그대로 둔다 */ }
+    if (j.ok && j.people) board = { people: j.people, at: j.at ?? Date.now() };
+  } catch { /* 표 머리에 못 불러왔다고 나온다 */ }
+  boardState = 'idle'; drawTally();
 }
 [['f-place', 'place'], ['f-person', 'person'], ['f-cls', 'cls'], ['f-style', 'style']].forEach(([id, k]) => {
   $(id).addEventListener('change', () => { pick[k] = $(id).value; persist(); drawForm(); });
