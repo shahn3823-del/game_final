@@ -9,6 +9,7 @@ import { keepAwake } from '../phone/wakelock.js';
 import { RECORD, CLASSES, STYLES, PEOPLE, SEQ, seqPlan, fileName, cueAt, toCsv, qa } from '../core/recording.js';
 import { platformOf, normalizeSample } from '../core/device.js';
 import { PLACE, level, checkPush, checkTurn, tiltSummary } from '../core/placement.js';
+import { putFile, allFiles, clearFiles } from './store.js';
 
 const params = new URLSearchParams(location.search);
 const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
@@ -69,6 +70,13 @@ document.getElementById('app').innerHTML = `
     <dt>저장한 파일</dt><dd id="s-count"></dd>
   </dl>
   <table class="tally" id="tally"></table>
+  <div class="setup" id="box">
+    <p class="how"><b>이 폰에 모인 녹화: <span id="b-count">0</span>개</b><br>저장할 때마다 여기에도 쌓여요. 다 끝나면 한꺼번에 드라이브로 보내요.</p>
+    <button id="btn-share">드라이브로 보내기 (공유)</button>
+    <button id="btn-again">전부 다시 내려받기</button>
+    <button id="btn-clear">보낸 뒤 비우기</button>
+    <p class="file" id="b-list"></p>
+  </div>
   <p class="note" id="msg"></p>
 `;
 const $ = (id) => document.getElementById(id);
@@ -118,6 +126,7 @@ function show(mode) {
   $('place').hidden = mode !== 'idle';
   $('run').hidden = mode !== 'countdown' && mode !== 'recording';
   $('done').hidden = mode !== 'done';
+  $('box').hidden = mode !== 'idle';
 }
 
 // ── 센서 (버튼 클릭 안에서만 허용 요청). 게임과 같은 모듈
@@ -237,13 +246,47 @@ function finish() {
   $('btn-save').disabled = !r.ok;
 }
 
-$('btn-save').addEventListener('click', () => {
-  const name = nextName();
-  const url = URL.createObjectURL(new Blob([toCsv(st.samples)], { type: 'text/csv' }));
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
   const a = document.createElement('a');
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// ── 모인 녹화: 저장할 때마다 이 폰의 브라우저 안에도 넣어 두고, 한꺼번에 보내거나 다시 받는다
+let box = []; // { name, text, savedAt }
+function drawBox() {
+  $('b-count').textContent = box.length;
+  $('b-list').textContent = box.map((x) => x.name).join(' · ');
+  for (const id of ['btn-share', 'btn-again', 'btn-clear']) $(id).disabled = box.length === 0;
+}
+allFiles().then((list) => { box = list; drawBox(); }).catch(() => { $('box').hidden = true; });
+drawBox();
+
+$('btn-share').addEventListener('click', async () => {
+  const files = box.map((x) => new File([x.text], x.name, { type: 'text/csv' }));
+  if (!navigator.canShare?.({ files })) { say('이 브라우저는 파일 공유가 안 돼요. [전부 다시 내려받기]를 쓰세요'); return; }
+  try {
+    await navigator.share({ files, title: `녹화 ${files.length}개` });
+    say(`공유 창으로 ${files.length}개를 넘겼어요. 드라이브에 올라갔는지 확인한 뒤에 비우세요`);
+  } catch (err) { if (err.name !== 'AbortError') say(`공유 실패: ${err.message}. [전부 다시 내려받기]를 쓰세요`); }
+});
+$('btn-again').addEventListener('click', () => {
+  box.forEach((x, i) => setTimeout(() => download(x.name, x.text), i * 400)); // 한꺼번에 누르면 브라우저가 막는다
+  say(`${box.length}개를 내려받는 중이에요("여러 파일 내려받기"를 물으면 허용)`);
+});
+$('btn-clear').addEventListener('click', async () => {
+  if (!confirm(`이 폰에 모인 녹화 ${box.length}개를 지울까요?\n드라이브에 올라간 것을 확인한 뒤에만 지우세요. 되돌릴 수 없어요.`)) return;
+  await clearFiles(); box = []; drawBox(); say('비웠어요(파일 번호는 이어서 올라가요)');
+});
+
+$('btn-save').addEventListener('click', () => {
+  const name = nextName();
+  const text = toCsv(st.samples);
+  download(name, text);
+  box.push({ name, text, savedAt: Date.now() }); drawBox();
+  putFile(name, text).catch(() => say(`저장: ${name} (폰 안 보관은 실패. 내려받은 파일을 쓰세요)`));
   counts[key()] = (counts[key()] ?? 0) + 1;
   persist(); st.samples = []; show('idle'); drawForm();
   say(`저장: ${name}`);
