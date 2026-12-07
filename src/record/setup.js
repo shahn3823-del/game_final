@@ -5,6 +5,24 @@
 // 업로드는 구글 Apps Script 웹 앱으로만 보낸다(남이 만든 링크로 다른 곳에 데이터가 가지 않게)
 export const UPLOAD_PREFIX = 'https://script.google.com/macros/s/';
 
+// 기본 설정(12/7 사용자 결정): 링크 없이 사이트만 열어도 이름과 자동 업로드가 되게 여기에 적는다.
+// 이름은 녹화 화면의 표시에만 쓴다. 파일 이름·CSV·보고서에는 P번호만 남는다.
+// 업로드 주소를 아는 사람은 조 폴더에 CSV를 올릴 수 있다(읽거나 지울 수는 없다). 문제가 생기면 Apps Script 배포를 새로 하고 이 값을 바꾼다.
+export const DEFAULTS = {
+  up: 'https://script.google.com/macros/s/AKfycbyC99iBaRwYm-AE-8zxQkjAc2-RMBPyL9WZX-XOr_09nwLfj9coOWfnyDA2oyZkNXX2/exec',
+  names: ['안상현', '이준우', '이지우', '이창수', '신예림', '임준호'],
+};
+
+// 기본값 ← 이 폰에 저장된 값 ← 설정 링크. 비어 있는 값은 덮어쓰지 않는다
+export function mergeSetup(...layers) {
+  const out = { up: '', names: [] };
+  for (const l of layers) {
+    if (l?.up) out.up = l.up;
+    if (l?.names?.length) out.names = l.names;
+  }
+  return out;
+}
+
 export const cleanUp = (url) => { const u = String(url ?? '').trim(); return u.startsWith(UPLOAD_PREFIX) ? u : ''; };
 export const cleanNames = (names) => (Array.isArray(names) ? names : String(names ?? '').split(','))
   .map((n) => String(n).trim().replace(/[<>&"']/g, '').slice(0, 12)).filter(Boolean).slice(0, 6);
