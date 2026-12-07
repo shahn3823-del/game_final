@@ -36,16 +36,16 @@ document.getElementById('app').innerHTML = `
   <h1>학습용 녹화</h1>
   <details class="place" id="place" open>
     <summary>거치 확인 <b id="p-badge">확인 전</b></summary>
-    <p class="how">폰은 <b>가로로 눕히고, 윗부분이 왼쪽</b>. 녹화할 자리에 고정한 뒤 아래 세 가지를 확인해요. 자세가 다르면 축이 바뀌어 학습이 틀어져요.</p>
+    <p class="how">폰은 <b>가로로 눕히고, 화면이 위, 카메라(폰 윗부분)가 오른쪽</b>. 모두 같은 방향으로 놓아요. 아래는 뒤집히지 않았는지만 봐요.</p>
     <div class="levelrow">
       <div class="level" id="p-level"><i id="p-dot"></i></div>
       <ul class="checks">
-        <li id="c-flat"><b>1 평평</b><span>센서 허용을 누르면 보여요</span></li>
-        <li id="c-push"><b>2 앞뒤</b><span>아직 안 함</span></li>
-        <li id="c-turn"><b>3 회전</b><span>아직 안 함</span></li>
+        <li id="c-flat"><b>화면이 위</b><span>센서 허용을 누르면 보여요</span></li>
+        <li id="c-push" hidden><b>2 앞뒤</b><span>아직 안 함</span></li>
+        <li id="c-turn" hidden><b>3 회전</b><span>아직 안 함</span></li>
       </ul>
     </div>
-    <div class="simrow">
+    <div class="simrow" hidden>
       <button id="btn-push" disabled>2 앞으로 한 번 밀기 (3초)</button>
       <button id="btn-turn" disabled>3 오른쪽으로 돌기 (3초)</button>
     </div>
@@ -223,12 +223,13 @@ function drawPlace(now) {
     st.test = null;
   }
   if (st.norm) {
-    const lv = level(st.norm);
-    const hzOk = st.hz === 0 || st.hz >= PLACE.minHz; // 첫 1초는 아직 세는 중
-    st.place.flat = lv.ok && hzOk;
-    mark('c-flat', lv.ok && hzOk ? 'ok' : 'bad', `${lv.text} · ${platform}${hzOk ? '' : ` · ${st.hz}Hz(느림)`}`);
+    // 12/7 사용자 결정: 느슨하게, 뒤집히지 않았는지만 본다(앞뒤·회전 확인과 Hz 기준은 화면에서 뺌)
+    const loose = { ...PLACE, flatMaxDeg: PLACE.looseMaxDeg };
+    const lv = level(st.norm, loose);
+    st.place.flat = lv.ok;
+    mark('c-flat', lv.ok ? 'ok' : 'bad', lv.ok ? `좋아요 (기울기 ${lv.tilt.toFixed(0)}°) · ${platform}` : `${lv.flipped ? '뒤집혔어요. 화면이 위로 오게 놓아요' : `너무 세워졌어요 (${lv.tilt.toFixed(0)}°). 눕혀 주세요`} · ${platform}`);
     // 수평계: 폰이 기운 쪽으로 점이 간다. 화면은 가로로 본다고 치고(윗부분 왼쪽) 폰의 +x 를 화면 위로 그린다
-    const k = 46 / Math.sin(PLACE.flatMaxDeg * Math.PI / 180) / 2;
+    const k = 46 / Math.sin(loose.flatMaxDeg * Math.PI / 180) / 2;
     const dx = Math.max(-46, Math.min(46, -(lv.y ?? 0) * k));
     const dy = Math.max(-46, Math.min(46, -(lv.x ?? 0) * k));
     $('p-dot').style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
@@ -239,7 +240,7 @@ function drawPlace(now) {
     if (st.test?.kind === kind) mark(id, 'busy', kind === 'push' ? `지금 앞으로 한 번 밀어요 … ${Math.ceil((st.test.until - now) / 1000)}` : `지금 오른쪽으로 돌아요 … ${Math.ceil((st.test.until - now) / 1000)}`);
     else if (st.place[kind]) mark(id, st.place[kind].ok ? 'ok' : 'bad', st.place[kind].text);
   }
-  const all = st.place.flat && st.place.push?.ok && st.place.turn?.ok;
+  const all = Boolean(st.place.flat);
   $('p-badge').textContent = all ? '통과' : st.sensor ? '확인 중' : '확인 전';
   $('p-badge').className = all ? 'ok' : '';
   $('btn-push').disabled = !st.sensor || Boolean(st.test);
@@ -252,8 +253,7 @@ function drawPlace(now) {
 // ── 녹화
 $('btn-start').addEventListener('click', () => {
   if (!st.sensor) { say('센서 값이 아직 안 와요. 폰을 조금 움직여 보세요'); return; }
-  const ok = st.place.flat && st.place.push?.ok && st.place.turn?.ok;
-  if (!ok && !confirm('거치 확인(평평 · 앞뒤 · 회전)이 다 통과하지 않았어요.\n자세가 다르면 이 파일은 학습에 쓸 수 없을 수 있어요. 그래도 녹화할까요?')) return;
+  if (!st.place.flat && !confirm('폰이 뒤집혔거나 너무 세워져 있어요.\n화면이 위, 카메라가 오른쪽으로 눕혀 주세요. 그래도 녹화할까요?')) return;
   st.samples = []; st.cueIndex = -1; st.n = nextN(); st.startAt = performance.now() + RECORD.countdownMs;
   show('countdown'); beep(660);
 });

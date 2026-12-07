@@ -11,6 +11,7 @@ import { COUNT } from './counters.js';
 
 export const PLACE = {
   flatMaxDeg: 15,      // 이보다 많이 기울면 "평평하지 않음"
+  looseMaxDeg: 45,     // 녹화 화면의 느슨한 확인(12/7 사용자 결정): 화면이 위를 보고 이 안으로만 누워 있으면 통과
   minHz: 45,           // 녹화 품질 기준과 같다
   testMs: 3000,        // 밀기·돌기 확인 1번의 길이
   baseMs: 400,         // 확인 시작 직후 이 시간의 평균을 "가만히 있을 때"로 본다
