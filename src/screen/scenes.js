@@ -11,6 +11,8 @@ const ICON = {
   ud: '<svg class="ud" viewBox="0 0 80 80"><path d="M40 6 60 30H48v20h12L40 74 20 50h12V30H20z" fill="#0F4A34"/></svg>',
   sp: '<svg class="sp" viewBox="0 0 80 80"><path d="M40 12a28 28 0 1 0 28 28" fill="none" stroke="#0F4A34" stroke-width="10" stroke-linecap="round"/><path d="M52 4 72 14 54 28z" fill="#0F4A34"/></svg>',
   rt: '<svg class="rt" viewBox="0 0 80 80"><path d="M6 30h38V14l30 26-30 26V50H6z" fill="#0F4A34"/></svg>',
+  lr: '<svg class="lr" viewBox="0 0 80 80"><path d="M4 40 26 20v12h28V20l22 20-22 20V48H26v12z" fill="#0F4A34"/></svg>',
+  bolt: '<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" fill="#FFD23F"/><path d="M46 12 22 46h14l-4 22 26-34H44z" fill="#0F4A34"/></svg>',
   card: '<svg viewBox="0 0 80 80"><rect x="10" y="18" width="60" height="44" rx="8" fill="#0F4A34"/><circle cx="54" cy="40" r="10" fill="#FFD23F"/></svg>',
 };
 
@@ -25,9 +27,10 @@ const GUIDE_TEXT = {
   screen: {
     idle: [ICON.card, '카드를 찍으면 시작해요'],
     yeongcha: [ICON.ud, '앞뒤로 영차영차 밀고 당겨요'],
-    water: [ICON.sp, '좌우로 왔다 갔다 해요'],
+    water: [ICON.lr, '좌우로 왔다 갔다 해요'],
     ready: [ICON.card, '에너지 2개 완성! 똥버스 카드를 찍어 주세요'],
     full: [ICON.rt, '앞으로 쭉 밀어서 에너지를 전달해요'],
+    deliver: [ICON.bolt, '똥버스에 에너지를 전달하는 중…'],
   },
 };
 const SHORT = { yeongcha: '영차영차', water: '물이퐁퐁' };
@@ -38,6 +41,7 @@ export { viewFor } from './scenes-view.js';
 // mode: 'play' = 터치 체험판(카드 버튼과 폰 축소판을 함께 보여 줌), 'screen' = 노트북 화면
 export function createScenes(stage, { mode = 'screen' } = {}) {
   const GUIDE = GUIDE_TEXT[mode];
+  stage.classList.add(`mode-${mode}`);
   stage.innerHTML = `
     <div class="scene" id="sc-yeongcha" hidden>
       <img class="full" src="${A.yeongcha.bgSky}" alt="">
@@ -66,7 +70,9 @@ export function createScenes(stage, { mode = 'screen' } = {}) {
         <g id="w-jet-drops" fill="#F6EEDC"><circle cx="-34" cy="-8" r="13"/><circle cx="-6" cy="34" r="17"/><circle cx="36" cy="10" r="15"/></g>
       </svg>
       <img id="w-hose" src="${A.water.hose}" alt="">
-      <svg id="w-ring" viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="#FFFDF6" stroke-width="14" stroke-dasharray="40 34" stroke-linecap="round"/></svg>
+      ${mode === 'play'
+        ? '<svg id="w-ring" viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="#FFFDF6" stroke-width="14" stroke-dasharray="40 34" stroke-linecap="round"/></svg>'
+        : '<svg id="w-ring" class="lr" viewBox="0 0 520 520"><path d="M30 260 150 150v70h220v-70l120 110-120 110v-70H150v70z" fill="#FFFDF6"/></svg>'}
       <div id="w-fly"></div>
     </div>
 
@@ -198,15 +204,16 @@ export function createScenes(stage, { mode = 'screen' } = {}) {
 
   // ── 물이퐁퐁 작물 45포기 (ASSETS 3장 식 그대로)
   const crops = [];
-  const ROWS = [['corn', (t) => 760 - 460 * t], ['cabbage', () => 960], ['flower', (t) => 1160 + 460 * t]];
+  // 양배추 그림은 상자를 꽉 채워서 같은 폭으로 놓으면 옆 포기와 겹쳐 한 덩어리가 된다. 그래서 양배추만 작게 놓는다
+  const ROWS = [['corn', (t) => 760 - 460 * t, 1], ['cabbage', () => 960, 0.74], ['flower', (t) => 1160 + 460 * t, 1]];
   for (let r = 0; r < 5; r++) {
     const u = (r + 1) / 5.6;
     const y = 470 + 530 * u * u;
     const sc = 0.25 + 0.9 * u * u;
-    for (const [kind, cx] of ROWS) for (let k = -1; k <= 1; k++) {
+    for (const [kind, cx, size] of ROWS) for (let k = -1; k <= 1; k++) {
       const el = document.createElement('img');
       el.className = 'crop'; el.alt = '';
-      Object.assign(el.style, { left: `${cx(u * u) + k * 130 * sc}px`, top: `${y}px`, width: `${300 * sc}px`, zIndex: r });
+      Object.assign(el.style, { left: `${cx(u * u) + k * 130 * sc}px`, top: `${y}px`, width: `${300 * sc * size}px`, zIndex: r });
       $('w-crops').appendChild(el);
       crops.push({ el, kind, x: cx(u * u) + k * 130 * sc, y, s: sc, r });
     }
@@ -369,7 +376,7 @@ export function createScenes(stage, { mode = 'screen' } = {}) {
 
     // 안내 한 줄: 시작 때, 그리고 10초 동안 진행이 없을 때
     const key = s.scene === 'bus' || s.phase === 'idle' ? s.phase : s.scene;
-    const showGuide = GUIDE[key] && (['guide', 'wait', 'full', 'idle', 'ready'].includes(s.phase) || (s.phase === 'play' && s.hint));
+    const showGuide = GUIDE[key] && (['guide', 'wait', 'full', 'idle', 'ready', 'deliver'].includes(s.phase) || (s.phase === 'play' && s.hint));
     const g = $('guide');
     if (showGuide && g.dataset.key !== key) { g.dataset.key = key; g.innerHTML = `${GUIDE[key][0]}<span>${GUIDE[key][1]}</span>`; }
     g.classList.toggle('on', Boolean(showGuide) && !s.toast);

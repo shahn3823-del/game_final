@@ -41,6 +41,8 @@
 /* ── 물이퐁퐁 */
 #w-basket { left: 960px; top: 430px; width: 560px; transform: translate(-50%, -100%); animation: bob 3s ease-in-out infinite; }
 @keyframes bob { 50% { margin-top: -12px; } }
+/* 작물의 앞뒤 순서(z-index)는 이 상자 안에서만 통한다. 안 그러면 앞줄 작물이 물줄기와 호스 위에 그려진다 */
+#w-crops { position: absolute; inset: 0; isolation: isolate; }
 .crop { position: absolute; transform: translate(-50%, -100%); transform-origin: 50% 100%; }
 .crop.pop { animation: pop .3s; }
 @keyframes pop { from { scale: .8; } to { scale: 1; } }
@@ -55,11 +57,16 @@
 #w-jet.on g circle:nth-child(2) { animation-delay: .17s; }
 #w-jet.on g circle:nth-child(3) { animation-delay: .33s; }
 @keyframes drip { to { translate: 0 14px; } }
-#w-hose { left: 960px; top: 1080px; height: 330px; transform: translate(-50%, -100%); }
+/* 호스는 꼭지가 물줄기(굵기 46)보다 넓게 보이도록 폭 80으로 놓고, 화면 아래로 넘치는 부분은 잘린다. 꼭지 위 끝 y=750 */
+#w-hose { left: 960px; top: 750px; width: 80px; transform: translateX(-50%); }
 .fly { position: absolute; width: 150px; margin: -75px 0 0 -75px; }
 #w-ring { position: absolute; left: 960px; top: 620px; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; transition: opacity .3s; }
 #w-ring.on { opacity: .9; animation: spin 2.4s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
+/* 노트북 화면: 물이퐁퐁은 좌우로 왔다 갔다 하는 놀이라 도는 원 대신 좌우 화살표가 흔들린다 */
+#w-ring.lr { top: 600px; width: 420px; height: 420px; margin: -210px 0 0 -210px; }
+#w-ring.lr.on { animation: lr 1.2s ease-in-out infinite; }
+@keyframes lr { 0%, 100% { translate: -70px 0; } 50% { translate: 70px 0; } }
 
 /* ── 똥버스 */
 #b-move { position: absolute; inset: 0; }
@@ -135,6 +142,11 @@
 .guide.on svg.ud { animation: ud .9s ease-in-out infinite; }
 .guide.on svg.rt { animation: rt .9s ease-in-out infinite; }
 .guide.on svg.sp { animation: spin 1.6s linear infinite; }
+.guide.on svg.lr { animation: lrs .9s ease-in-out infinite; }
+@keyframes lrs { 0%, 100% { translate: -10px 0; } 50% { translate: 10px 0; } }
+/* 노트북 화면: 안내 한 줄은 예시 화면처럼 맨 위(물이퐁퐁은 맨 아래)에 두어 남산타워·바구니를 가리지 않는다 */
+.mode-screen .guide { top: 56px; }
+.mode-screen .guide[data-key="water"] { top: auto; bottom: 40px; }
 @keyframes ud { 50% { translate: 0 -12px; } }
 @keyframes rt { 50% { translate: 14px 0; } }
 
