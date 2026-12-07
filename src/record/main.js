@@ -13,7 +13,7 @@ import { putFile, allFiles, clearFiles } from './store.js';
 import { parseSetup, setupHash, cleanUp, cleanNames, labelOf, DEFAULTS, mergeSetup } from './setup.js';
 
 // 조 설정(자동 업로드 주소, 사람 이름): 설정 링크의 # 뒤에서 한 번 읽어 이 폰에 기억한다. 저장소에는 적지 않는다
-const CFG_KEY = 'ddongbus:record:cfg';
+const CFG_KEY = 'ddongbus:record:cfg2'; // cfg2: 기본값(6명)이 생기기 전에 5명짜리 링크로 저장된 설정은 버린다
 const cfg = mergeSetup(DEFAULTS, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'), parseSetup(location.hash));
 const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 if (location.hash) { saveCfg(); history.replaceState(null, '', location.pathname + location.search); }
