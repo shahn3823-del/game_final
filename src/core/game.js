@@ -11,7 +11,7 @@ export const GAME = {
   speedHalfLifeMs: 1200, // 속도가 절반으로 줄어드는 시간
   driveGoal: 18000,      // 남산타워까지 거리(px). 영차 약 40번
   jetDeg: 90,            // 이만큼 돌 때마다 물줄기 1번
-  waterGoalDeg: 1800,    // 수확까지 회전량(다섯 바퀴, 시작값. 실제 의자에서 조정)
+  waterGoalDeg: 1800,    // 수확까지 돌린 각도의 합(좌우로 왔다 갔다 한 것을 방향 없이 더한다. 시작값, 실제 의자에서 조정)
   sprayHoldMs: 900,      // 회전이 인정된 뒤 물이 계속 나오는 시간(판단 간격 0.5초보다 길어야 끊기지 않는다)
   pushPumps: 2,          // 똥버스 앞에서 이만큼 밀면 전달 시작
   boltMs: 1200,          // 번개 1개가 날아가는 시간
@@ -72,7 +72,7 @@ function onCard(s, n) {
 }
 
 function onPump(s) {
-  if (s.scene === 'water' && s.phase !== 'done') return say(s, '여기서는 빙글빙글 돌려 볼까?');
+  if (s.scene === 'water' && s.phase !== 'done') return say(s, '여기서는 좌우로 왔다 갔다 해 볼까?');
   // 똥버스 앞에서 미는 것은 전달 시작
   if (s.scene === 'bus' && s.phase === 'full') {
     const pushes = s.pushes + 1;

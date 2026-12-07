@@ -5,8 +5,8 @@ const rec = (n, ok = true) => ({ file: `1207_lab_P1_all_seq_${String(n).padStart
 
 describe('라벨 이중 확인', () => {
   it('정답은 파일 번호에서 온다(순서가 한 칸씩 밀린다)', () => {
-    expect(truthOf(rec(1).meta)).toEqual(['pump', 'spin', 'dance', 'move', 'still']);
-    expect(truthOf(rec(2).meta)[0]).toBe('spin');
+    expect(truthOf(rec(1).meta)).toEqual(['pump', 'dance', 'move', 'still']);
+    expect(truthOf(rec(2).meta)[0]).toBe('dance');
     expect(truthOf({ style: 'mix', cls: 'dance', n: 1 })).toEqual(['dance']);
   });
 
@@ -29,12 +29,12 @@ describe('라벨 이중 확인', () => {
   });
 
   it('답안지를 견준다: 빈칸은 세지 않고 ? 는 틀린 것', () => {
-    const key = { A01: { file: 'x', truth: ['pump', 'spin', 'dance', 'move', 'still'] }, A02: { file: 'y', truth: ['spin', 'dance', 'move', 'still', 'pump'] } };
-    const s = score(key, 'id,slot1,slot2,slot3,slot4,slot5\nA01,pump,spin,spin,move,still\na02,spin,?,,,\n');
-    expect(s.n).toBe(7);
-    expect(s.agree).toBe(5);
+    const key = { A01: { file: 'x', truth: ['pump', 'dance', 'move', 'still'] }, A02: { file: 'y', truth: ['dance', 'move', 'still', 'pump'] } };
+    const s = score(key, 'id,slot1,slot2,slot3,slot4\nA01,pump,dance,dance,still\na02,dance,?,,\n');
+    expect(s.n).toBe(6);
+    expect(s.agree).toBe(4);
     expect(s.files).toBe(2);
-    expect(s.rate).toBeCloseTo(5 / 7);
+    expect(s.rate).toBeCloseTo(4 / 6);
     expect(s.kappa).toBeLessThan(s.rate);
   });
 });

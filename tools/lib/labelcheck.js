@@ -4,13 +4,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadDir, usable, CLASS_IDS, DATA } from './dataset.js';
-import { seqPlan } from '../../src/core/recording.js';
+import { SEQ, seqPlan } from '../../src/core/recording.js';
 import { rng } from './forest-train.js';
 import { PATHS } from './pipeline.js';
 
 export const CHECK = { fraction: 0.1, min: 12, seed: 1209, dir: 'labelcheck', w: 1200, h: 150 };
 
-// 파일 이름에서 온 정답: 칸(12초)마다의 동작. 한 동작만 녹화한 파일은 한 칸
+const SLOTS = CLASS_IDS;                           // 한 파일의 칸 수 = 동작 수
+const SLOT_S = (SEQ.readyMs + SEQ.doMs) / 1000;    // 한 칸의 길이(초)
+
+// 파일 이름에서 온 정답: 칸마다의 동작. 한 동작만 녹화한 파일은 한 칸
 export const truthOf = (meta) => (meta.style === DATA.seqStyle ? seqPlan(meta.n).segments.map((s) => s.cls) : [meta.cls]);
 
 export function pick(records, cfg = CHECK) {
@@ -33,8 +36,9 @@ function panel(samples, key, y0, cfg, label) {
 
 export function plotSvg(item, cfg = CHECK) {
   const H = cfg.h * 3 + 30;
-  const grid = [1, 2, 3, 4].map((k) => `<line x1="${k * cfg.w / 5}" x2="${k * cfg.w / 5}" y1="0" y2="${H}" stroke="#999" stroke-dasharray="4 4"/>`).join('');
-  const ticks = [0, 12, 24, 36, 48].map((s) => `<text x="${s / 60 * cfg.w + 4}" y="${H - 8}" font-size="13" fill="#333">${s}s</text>`).join('');
+  const starts = SLOTS.map((_c, k) => k * SLOT_S); // 칸이 시작하는 초
+  const grid = starts.slice(1).map((s) => `<line x1="${s / 60 * cfg.w}" x2="${s / 60 * cfg.w}" y1="0" y2="${H}" stroke="#999" stroke-dasharray="4 4"/>`).join('');
+  const ticks = starts.map((s) => `<text x="${s / 60 * cfg.w + 4}" y="${H - 8}" font-size="13" fill="#333">${s}s</text>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cfg.w} ${H}" width="${cfg.w}" height="${H}"><rect width="100%" height="100%" fill="#fff"/>${grid}`
     + panel(item.samples, 'ax', 0, cfg, '앞뒤 가속도 ax')
     + panel(item.samples, 'ay', cfg.h, cfg, '좌우 가속도 ay')
@@ -50,11 +54,11 @@ export function runLabelCheck({ paths = PATHS, cfg = CHECK } = {}) {
   for (const it of items) fs.writeFileSync(path.join(dir, `${it.id}.svg`), plotSvg(it, cfg));
   fs.writeFileSync(path.join(dir, 'key.json'), JSON.stringify(Object.fromEntries(items.map((it) => [it.id, { file: it.file, truth: it.truth }])), null, 2));
   const answers = path.join(dir, 'answers.csv');
-  if (!fs.existsSync(answers)) fs.writeFileSync(answers, ['id,slot1,slot2,slot3,slot4,slot5', ...items.map((it) => `${it.id},,,,,`)].join('\n') + '\n');
+  if (!fs.existsSync(answers)) fs.writeFileSync(answers, [`id,${SLOTS.map((_c, k) => `slot${k + 1}`).join(',')}`, ...items.map((it) => `${it.id}${','.repeat(SLOTS.length)}`)].join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'sheet.md'), [
     '# 라벨 이중 확인',
     '',
-    `녹화한 사람이 아닌 조원이 한다. \`key.json\`은 열지 않는다. 그림(세로 점선 = 12초 칸)만 보고 칸마다 동작을 \`answers.csv\`에 적는다: ${CLASS_IDS.join(' / ')}. 모르겠으면 \`?\`. 한 동작만 녹화한 파일은 slot1만 적는다.`,
+    `녹화한 사람이 아닌 조원이 한다. \`key.json\`은 열지 않는다. 그림(세로 점선 = ${SLOT_S}초 칸)만 보고 칸마다 동작을 \`answers.csv\`에 적는다: ${CLASS_IDS.join(' / ')}. 모르겠으면 \`?\`. 한 동작만 녹화한 파일은 slot1만 적는다.`,
     '',
     '다 적었으면 `npm run labelcheck -- --score` → `agreement.md`.',
     '',

@@ -10,7 +10,7 @@ import { rng } from './forest-train.js';
 export const SIM = {
   place: 'SIM',
   people: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'],
-  filesPerPerson: 15,     // 순서 5가지 × 세기 3가지
+  filesPerPerson: 12,     // 순서 4가지 × 세기 3가지
   iosPeople: ['P5'],      // 이 사람은 아이폰으로 녹화한 것처럼(가속도 부호 반대) 만든다
   hz: 60,
   g: 9.81,
@@ -70,7 +70,7 @@ export function simFile(person, n, cfg = SIM) {
   const env = (s, t) => Math.max(0, Math.min(1, (t - s.from) / 400, (s.to - t) / 300)); // 서서히 시작하고 서서히 멈춘다
 
   const wAmp = drift(0.12 * it.wobble, 2.5); const wTempo = drift(0.08 * it.wobble, 3);
-  const dSpin = drift(0.12, 1.5); const dYaw = drift(9, 2.5); const dFwd = drift(0.5, 1.8);
+  const dYaw = drift(9, 2.5); const dFwd = drift(0.5, 1.8);
   const fid = [drift(0.05, 0.6), drift(0.05, 0.6), drift(0.03, 0.6)];
   const gBias = [0.3 * gauss(), 0.3 * gauss(), 0.3 * gauss()];
   let fidgetUntil = -1; let fidgetAmp = 0;
@@ -93,12 +93,6 @@ export function simFile(person, n, cfg = SIM) {
         lz += A * 0.22 * Math.sin(2 * s.phase + 1.1);
         gb += A * 7 * Math.sin(s.phase + 1.0);
         gg += A * 3 * dYaw(dt) / 9;
-      } else if (s.cls === 'spin') {
-        s.phase += 2 * Math.PI * 1.1 * s.tempo * f * dt; // 바퀴를 미는 박자
-        const w = A * (95 * (1 + dSpin(dt)) + 16 * Math.sin(s.phase));
-        gg += s.dir * w;
-        ly += -s.dir * 0.004 * w + A * 0.15 * Math.sin(s.phase);
-        lx += A * 0.25 * Math.sin(s.phase + 0.8);
       } else if (s.cls === 'dance') {
         s.phase += 2 * Math.PI * 1.05 * s.tempo * f * dt;
         gg += A * (125 * Math.sin(s.phase) + 22 * Math.sin(2 * s.phase + 0.4));

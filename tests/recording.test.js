@@ -15,13 +15,13 @@ describe('녹화 파일', () => {
     expect(COLUMNS.join(', ')).toBe('t_ms, ax_g, ay_g, az_g, ax, ay, az, rot_alpha, rot_beta, rot_gamma, interval_ms');
   });
 
-  it('클래스는 pump · spin · dance · move · still', () => {
-    expect(CLASSES.map((c) => c.id)).toEqual(['pump', 'spin', 'dance', 'move', 'still']);
+  it('클래스는 pump · dance · move · still (한 바퀴 돌기는 뺌)', () => {
+    expect(CLASSES.map((c) => c.id)).toEqual(['pump', 'dance', 'move', 'still']);
   });
 
   it('파일 이름: MMDD_장소_사람_동작_방식_NN.csv', () => {
     expect(fileName({ month: 12, day: 6, place: 'lab', person: 'P3', cls: 'pump', style: 'mix', n: 2 })).toBe('1206_lab_P3_pump_mix_02.csv');
-    expect(fileName({ month: 1, day: 5, place: ' 3층 복도_a ', person: 'P1', cls: 'spin', style: 'onoff', n: 11 })).toBe('0105_3층복도a_P1_spin_onoff_11.csv');
+    expect(fileName({ month: 1, day: 5, place: ' 3층 복도_a ', person: 'P1', cls: 'dance', style: 'onoff', n: 11 })).toBe('0105_3층복도a_P1_dance_onoff_11.csv');
     expect(fileName({ month: 1, day: 5, place: '', person: 'P1', cls: 'still', style: 'mix', n: 1 })).toBe('0105_x_P1_still_mix_01.csv');
   });
 

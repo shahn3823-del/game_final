@@ -111,7 +111,7 @@ describe('데이터 읽기와 규칙 기준선', () => {
     expect(w[0].t).toBe(1000);
     expect(w[w.length - 1].t + FEATURE_CFG.windowMs).toBe(59000);
   });
-  it('규칙 기준선이 가짜 동작 5개를 가른다', () => {
+  it('규칙 기준선이 가짜 동작을 가른다', () => {
     for (const cls of CLASS_IDS) {
       const s = fake(cls, 7);
       const counted = countFile(s);
@@ -142,8 +142,8 @@ describe('qa → train → evaluate (가짜 데이터)', () => {
 
   it('qa: 짧은 파일과 이름이 다른 파일을 제외한다', () => {
     const r = runQa({ paths });
-    expect(r.files).toBe(32);
-    expect(r.ok).toBe(30);
+    expect(r.files).toBe(26);
+    expect(r.ok).toBe(24);
     expect(fs.readFileSync(path.join(paths.outDir, 'qa.md'), 'utf8')).toMatch(/길이가 짧아요/);
   }, 60000);
 
@@ -154,7 +154,7 @@ describe('qa → train → evaluate (가짜 데이터)', () => {
   it('train: 시험용 사람을 빼고 학습해 모델과 보고서를 쓴다', () => {
     const r = runTrain({ paths, testPerson: 'P3', ...small });
     expect(r.people).toEqual(['P1', 'P2']);
-    expect(r.model.meta.files).toBe(20);
+    expect(r.model.meta.files).toBe(16);
     expect(r.best.scores.macroF1).toBeGreaterThan(0.8);
     const saved = JSON.parse(fs.readFileSync(paths.modelFile, 'utf8'));
     expect(checkModel(saved, FEATURE_NAMES)).toBe(null);
@@ -168,7 +168,7 @@ describe('qa → train → evaluate (가짜 데이터)', () => {
     expect(r.runs).toBe(1);
     expect(r.model.macroF1).toBeGreaterThan(0.8);
     expect(r.rule.macroF1).toBeGreaterThan(0.5);
-    expect(r.boot.files).toBe(10);
+    expect(r.boot.files).toBe(8);
     expect(fs.readFileSync(path.join(paths.outDir, 'test_report.md'), 'utf8')).toMatch(/모델 − 규칙/);
     expect(() => runEvaluate({ paths })).toThrow(/이미 열었어요/);
     expect(runEvaluate({ paths, again: true }).runs).toBe(2);

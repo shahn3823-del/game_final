@@ -54,7 +54,7 @@ describe('터치 체험판 흐름', () => {
 
   it('다른 동작은 막지 않고 다시 알려 준다', () => {
     const s = run(initial(), card(3), { type: 'pump' });
-    expect(s.toast).toBe('여기서는 빙글빙글 돌려 볼까?');
+    expect(s.toast).toBe('여기서는 좌우로 왔다 갔다 해 볼까?');
     expect(s.w.deg).toBe(0);
   });
 

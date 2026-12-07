@@ -43,7 +43,7 @@ function confusionTable(m) {
 function countTable(records) {
   const people = uniq(records.filter((r) => r.meta).map((r) => r.meta.person));
   const mine = (p) => records.filter((r) => r.ok && r.meta.person === p);
-  return table(['사람', '5동작 한 번에', ...CLASS_IDS], people.map((p) => [p, mine(p).filter((r) => r.meta.style === DATA.seqStyle).length,
+  return table(['사람', '여러 동작 한 번에', ...CLASS_IDS], people.map((p) => [p, mine(p).filter((r) => r.meta.style === DATA.seqStyle).length,
     ...CLASS_IDS.map((c) => mine(p).filter((r) => r.meta.cls === c && r.meta.style === DATA.trainStyle).length)]));
 }
 
@@ -56,7 +56,7 @@ export function runQa({ paths = PATHS } = {}) {
     '',
     `폴더 \`${paths.rawDir}\` · 파일 ${records.length}개 · 통과 ${good.length}개 · 제외 ${records.length - good.length}개`,
     '',
-    `## 사람 × 동작 (통과한 파일 수. \`${DATA.seqStyle}\` = 한 파일에 5동작, 나머지는 \`${DATA.trainStyle}\` 방식)`,
+    `## 사람 × 동작 (통과한 파일 수. \`${DATA.seqStyle}\` = 한 파일에 모든 동작, 나머지는 \`${DATA.trainStyle}\` 방식)`,
     '',
     countTable(records),
     '',
@@ -135,7 +135,7 @@ export function runTrain({ paths = PATHS, testPerson = null, grid = GRID, params
     `- 시험용 사람: ${split.testPerson} (이 보고서의 숫자에는 들어 있지 않음)`,
     `- 학습용 사람: ${people.join(', ')} · 파일 ${model.meta.files}개 · 창 ${rows.length}개 (창 ${FEATURE_CFG.windowMs}ms, 간격 ${FEATURE_CFG.hopMs}ms, \`${DATA.seqStyle}\`·\`${DATA.trainStyle}\` 방식)`,
     `- 제외한 파일: ${excluded.length}개${excluded.length ? ` (${excluded.map((r) => `${r.file}: ${r.reasons.join(', ')}`).join(' / ')})` : ''}`,
-    missing.length ? `- **데이터가 없는 동작: ${missing.join(', ')}**` : '- 5개 동작 모두 데이터 있음',
+    missing.length ? `- **데이터가 없는 동작: ${missing.join(', ')}**` : '- 모든 동작에 데이터 있음',
     '',
     '## 사람 × 동작 (파일 수)',
     '',
@@ -170,7 +170,7 @@ export function runTrain({ paths = PATHS, testPerson = null, grid = GRID, params
   writeFile(paths.cardFile, [
     '# 모델 카드 (자동 생성: `npm run train`)',
     '',
-    '- 하는 일: 휠체어에 거치한 폰의 움직임 2초를 보고 5개 동작(`pump` `spin` `dance` `move` `still`) 중 하나로 분류. 게임은 "지금 요청한 동작을 하고 있는가"를 판단하는 데만 쓴다',
+    `- 하는 일: 휠체어에 거치한 폰의 움직임 2초를 보고 ${CLASS_IDS.length}개 동작(${CLASS_IDS.join(' · ')}) 중 하나로 분류. 게임은 "지금 요청한 동작을 하고 있는가"를 판단하는 데만 쓴다`,
     `- 입력: 중력 포함 가속도 3축 + 회전 속도 3축, 창 ${FEATURE_CFG.windowMs}ms를 ${FEATURE_CFG.hopMs}ms마다. 특징 ${FEATURE_NAMES.length}개(\`src/core/features.js\`)`,
     `- 모델: 랜덤 포레스트(나무 ${best.params.nTrees}, 깊이 ${best.params.maxDepth}, 잎 최소 ${best.params.minLeaf}, 씨앗 ${best.params.seed}). 폰 브라우저에서 추론(\`src/core/forest.js\`)`,
     `- 학습 데이터: ${people.join(', ')} · 파일 ${model.meta.files}개 · 창 ${rows.length}개. 시험용 ${split.testPerson} 은 학습에 쓰지 않음`,

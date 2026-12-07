@@ -10,6 +10,8 @@
 export const GATE = {
   model: 'off',          // 'off' = 규칙만. 'require' = 모델이 요청 동작을 modelMinP 이상으로 볼 때만. 라벨 확인 전에는 off
   modelMinP: 0.6,        // 모델 확신 기준
+  // 요청 동작 → 그때 모델이 내야 하는 클래스. 물이퐁퐁의 회전(spin)은 "좌우로 왔다 갔다"(dance)로 한다(12/7 결정, 한 바퀴 돌기는 뺌)
+  modelClass: { pump: 'pump', spin: 'dance' },
   judgeMs: 500,          // 판단 간격
   windowMs: 2000,        // 규칙이 보는 최근 구간
   retroMs: 3000,         // 문이 열리면 이 시간 안에 센 것을 소급 인정. 지난 것은 버린다
@@ -76,7 +78,7 @@ export function createGate(cfg = GATE) {
       return out;
     }
     out.gateRule = out.ruleLabel === cue;
-    out.gateModel = Boolean(model) && model.label === cue && model.p >= cfg.modelMinP;
+    out.gateModel = Boolean(model) && model.label === (cfg.modelClass?.[cue] ?? cue) && model.p >= cfg.modelMinP;
     if (cfg.model === 'off') { out.open = out.gateRule; out.reason = out.open ? 'rule' : 'rule_closed'; }
     else if (!model) { out.open = out.gateRule; out.reason = out.open ? 'no_model_rule' : 'no_model_closed'; }
     else { out.open = out.gateModel; out.reason = out.open ? 'model' : 'low_confidence'; }

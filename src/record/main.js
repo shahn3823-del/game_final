@@ -25,6 +25,7 @@ const KEY = 'ddongbus:record';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
 // v2(12/6): 기본 방식이 "5동작 한 번에"로 바뀌었다. 예전에 저장된 방식은 한 번 무시한다(개수는 그대로)
 const pick = { place: saved.place ?? 'lab', person: saved.person ?? 'P1', cls: saved.cls ?? 'pump', style: saved.v === 2 ? saved.style : 'seq' };
+if (!CLASSES.some((c) => c.id === pick.cls)) pick.cls = CLASSES[0].id; // 없어진 동작(spin)이 저장돼 있던 폰
 const counts = saved.counts ?? {}; // "P1_pump_mix" · "P1_all_seq" → 저장한 개수
 const persist = () => localStorage.setItem(KEY, JSON.stringify({ v: 2, ...pick, counts }));
 
@@ -125,7 +126,7 @@ function drawForm() {
   $('l-cls').hidden = isSeq();
   if (isSeq()) {
     const plan = seqPlan(nextN());
-    $('how').innerHTML = `한 번(60초)에 다섯 동작을 12초씩: 준비 2초 → 동작 10초. 이번 파일은 <b>${plan.intensity}</b>.<br>순서: ${plan.order.map(nameOf).join(' → ')}<br>순서와 세기는 파일 번호로 정해져요(다섯 번 녹화하면 모든 동작이 모든 자리에 한 번씩).`;
+    $('how').innerHTML = `한 번(60초)에 ${CLASSES.length}동작을 ${(SEQ.readyMs + SEQ.doMs) / 1000}초씩: 준비 ${SEQ.readyMs / 1000}초 → 동작 ${SEQ.doMs / 1000}초. 이번 파일은 <b>${plan.intensity}</b>.<br>순서: ${plan.order.map(nameOf).join(' → ')}<br>순서와 세기는 파일 번호로 정해져요(${CLASSES.length}번 녹화하면 모든 동작이 모든 자리에 한 번씩).`;
   } else {
     const c = CLASSES.find((x) => x.id === pick.cls);
     $('how').textContent = `${c.name}: ${c.how}. 방식: ${s.name}.`;
@@ -133,7 +134,7 @@ function drawForm() {
   $('file').textContent = nextName();
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   $('s-count').textContent = `${total}개 (이 폰 기준)`;
-  $('tally').innerHTML = `<tr><th></th><th>5동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
+  $('tally').innerHTML = `<tr><th></th><th>${CLASSES.length}동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
     const mix = counts[`${p}_${x.id}_mix`] ?? 0;
     const onoff = counts[`${p}_${x.id}_onoff`] ?? 0;
     return `<td>${mix}${onoff ? `+${onoff}` : ''}</td>`;

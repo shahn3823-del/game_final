@@ -1,4 +1,4 @@
-// "5동작 한 번에" 녹화와 거치 확인. 데이터는 여기서 만든 가짜다(실제 성능과 무관).
+// "4동작 한 번에" 녹화와 거치 확인. 데이터는 여기서 만든 가짜다(실제 성능과 무관).
 import { describe, it, expect } from 'vitest';
 import { RECORD, CLASSES, SEQ, seqPlan, cueAt, fileName } from '../src/core/recording.js';
 import { PLACE, tiltDeg, level, checkPush, checkTurn, tiltSummary } from '../src/core/placement.js';
@@ -6,31 +6,31 @@ import { parseName, buildRows, usable, CLASS_IDS } from '../tools/lib/dataset.js
 
 const IDS = CLASSES.map((c) => c.id);
 
-describe('5동작 한 번에(seq)', () => {
-  it('60초에 다섯 동작이 12초씩 들어간다(준비 2초 + 동작 10초)', () => {
+describe('4동작 한 번에(seq)', () => {
+  it('60초에 네 동작이 15초씩 들어간다(준비 2초 + 동작 13초)', () => {
     const p = seqPlan(1);
     expect(p.totalMs).toBe(RECORD.durationMs);
     expect(p.order).toEqual(IDS);
-    expect(p.segments.map((s) => [s.readyFrom, s.doFrom, s.doTo])).toEqual([[0, 2000, 12000], [12000, 14000, 24000], [24000, 26000, 36000], [36000, 38000, 48000], [48000, 50000, 60000]]);
+    expect(p.segments.map((s) => [s.readyFrom, s.doFrom, s.doTo])).toEqual([[0, 2000, 15000], [15000, 17000, 30000], [30000, 32000, 45000], [45000, 47000, 60000]]);
   });
 
-  it('순서는 파일 번호로 정해지고, 다섯 파일이면 모든 동작이 모든 자리에 한 번씩 온다', () => {
-    expect(seqPlan(2).order).toEqual(['spin', 'dance', 'move', 'still', 'pump']);
-    expect(seqPlan(6).order).toEqual(seqPlan(1).order);
-    for (let slot = 0; slot < 5; slot++) {
-      expect([1, 2, 3, 4, 5].map((n) => seqPlan(n).order[slot]).sort()).toEqual([...IDS].sort());
+  it('순서는 파일 번호로 정해지고, 네 파일이면 모든 동작이 모든 자리에 한 번씩 온다', () => {
+    expect(seqPlan(2).order).toEqual(['dance', 'move', 'still', 'pump']);
+    expect(seqPlan(5).order).toEqual(seqPlan(1).order);
+    for (let slot = 0; slot < 4; slot++) {
+      expect([1, 2, 3, 4].map((n) => seqPlan(n).order[slot]).sort()).toEqual([...IDS].sort());
     }
   });
 
-  it('세기는 다섯 파일마다 바뀐다', () => {
-    expect([1, 5, 6, 10, 11, 15, 16].map((n) => seqPlan(n).intensity)).toEqual(['보통으로', '보통으로', '빠르고 크게', '빠르고 크게', '작고 어설프게', '작고 어설프게', '보통으로']);
+  it('세기는 네 파일마다 바뀐다', () => {
+    expect([1, 4, 5, 8, 9, 12, 13].map((n) => seqPlan(n).intensity)).toEqual(['보통으로', '보통으로', '빠르고 크게', '빠르고 크게', '작고 어설프게', '작고 어설프게', '보통으로']);
   });
 
   it('지시: 준비 구간에는 "다음: …", 동작 구간에는 동작 이름', () => {
     expect(cueAt('seq', 0, 1)).toMatchObject({ index: 0, cls: 'pump', ready: true, step: 1, leftMs: 2000 });
-    expect(cueAt('seq', 2000, 1)).toMatchObject({ index: 1, cls: 'pump', ready: false, leftMs: 10000 });
-    expect(cueAt('seq', 12500, 1)).toMatchObject({ index: 2, cls: 'spin', ready: true });
-    expect(cueAt('seq', 59999, 2)).toMatchObject({ cls: 'pump', ready: false, step: 5 });
+    expect(cueAt('seq', 2000, 1)).toMatchObject({ index: 1, cls: 'pump', ready: false, leftMs: 13000 });
+    expect(cueAt('seq', 15500, 1)).toMatchObject({ index: 2, cls: 'dance', ready: true });
+    expect(cueAt('seq', 59999, 2)).toMatchObject({ cls: 'pump', ready: false, step: 4 });
     expect(cueAt('seq', 60500, 1).cls).toBe('still'); // 끝난 뒤에도 마지막 구간
     expect(cueAt('seq', 0, 1).text).toContain('다음');
   });
@@ -48,13 +48,13 @@ describe('5동작 한 번에(seq)', () => {
     // 시간만 있는 가짜 60초(특징이 만들어지게 값은 채운다). rot_gamma 에 "지금 구간 번호"를 넣어 둔다
     const samples = [];
     for (let t = 0; t <= 60000; t += 1000 / 60) {
-      const j = Math.min(4, Math.floor(t / 12000));
+      const j = Math.min(3, Math.floor(t / 15000));
       samples.push({ t_ms: t, ax_g: 0, ay_g: 0, az_g: 9.8, ax: 0, ay: 0, az: 0, rot_alpha: 0, rot_beta: 0, rot_gamma: j, interval_ms: 16.7 });
     }
     const rows = buildRows([{ file: 'f', ok: true, meta: { person: 'P1', cls: 'all', style: 'seq', n }, samples }]);
     const perClass = CLASS_IDS.map((_c, k) => rows.filter((r) => r.y === k).length);
-    // 동작 10초 − 앞 1초 − 뒤 0.25초 = 8.75초 → 2초 창, 0.5초 간격 → 14개씩
-    expect(perClass).toEqual([14, 14, 14, 14, 14]);
+    // 동작 13초 − 앞 1초 − 뒤 0.25초 = 11.75초 → 2초 창, 0.5초 간격 → 20개씩
+    expect(perClass).toEqual([20, 20, 20, 20]);
     // 창의 rot_gamma 평균(특징 36번째 = rot_gamma_mean)이 정확히 그 구간 번호여야 한다(다른 구간이 섞이지 않음)
     const gi = 5 * 7; // AXES 6개 × 7개 중 rot_gamma 의 mean
     for (const r of rows) {

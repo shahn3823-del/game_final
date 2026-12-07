@@ -25,7 +25,7 @@ const GUIDE_TEXT = {
   screen: {
     idle: [ICON.card, '카드를 찍으면 시작해요'],
     yeongcha: [ICON.ud, '앞뒤로 영차영차 밀고 당겨요'],
-    water: [ICON.sp, '빙글빙글 돌아요'],
+    water: [ICON.sp, '좌우로 왔다 갔다 해요'],
     ready: [ICON.card, '에너지 2개 완성! 똥버스 카드를 찍어 주세요'],
     full: [ICON.rt, '앞으로 쭉 밀어서 에너지를 전달해요'],
   },
