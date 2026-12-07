@@ -20,7 +20,9 @@ describe('녹화 화면의 조 설정', () => {
   });
   it('기본값 위에 저장된 값, 그 위에 링크. 빈 값은 덮어쓰지 않는다', () => {
     expect(mergeSetup(DEFAULTS, {}, {})).toEqual({ up: DEFAULTS.up, names: DEFAULTS.names });
-    expect(mergeSetup(DEFAULTS, { up: '', names: [] }, { names: ['가'] })).toEqual({ up: DEFAULTS.up, names: ['가'] });
+    expect(mergeSetup(DEFAULTS, { up: '', names: [] }, { names: ['가'] })).toEqual({ up: DEFAULTS.up, names: ['가', ...DEFAULTS.names.slice(1)] });
+    // 예전 5명짜리 저장값·링크가 6번째 사람을 지우지 않는다
+    expect(mergeSetup(DEFAULTS, { names: DEFAULTS.names.slice(0, 5) }).names).toEqual(DEFAULTS.names);
     expect(cleanUp(DEFAULTS.up)).toBe(DEFAULTS.up);
     expect(DEFAULTS.names.length).toBe(6);
   });

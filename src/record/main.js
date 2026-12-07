@@ -25,7 +25,7 @@ const platform = ['ios', 'android'].includes(params.get('device')) ? params.get(
 const KEY = 'ddongbus:record';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
 // v2(12/6): 기본 방식이 "5동작 한 번에"로 바뀌었다. 예전에 저장된 방식은 한 번 무시한다(개수는 그대로)
-const pick = { place: saved.place ?? 'lab', person: saved.person ?? 'P1', cls: saved.cls ?? 'pump', style: saved.v === 2 ? saved.style : 'seq' };
+const pick = { place: saved.place ?? 'lab', person: saved.person ?? 'P1', cls: saved.cls ?? 'pump', style: 'seq' }; // 12/7 사용자 결정: 녹화는 "4동작 한 번에"만 한다(다른 방식은 화면에서 뺌)
 if (!CLASSES.some((c) => c.id === pick.cls)) pick.cls = CLASSES[0].id; // 없어진 동작(spin)이 저장돼 있던 폰
 const counts = saved.counts ?? {}; // "P1_pump_mix" · "P1_all_seq" → 저장한 개수
 const persist = () => localStorage.setItem(KEY, JSON.stringify({ v: 2, ...pick, counts }));
@@ -55,7 +55,7 @@ document.getElementById('app').innerHTML = `
   <div class="setup" id="form">
     <label>장소 <input id="f-place" value="${pick.place}" maxlength="12" autocomplete="off"></label>
     <label>사람 <select id="f-person"></select></label>
-    <label>방식 <select id="f-style">${opts(STYLES, pick.style)}</select></label>
+    <label hidden>방식 <select id="f-style">${opts(STYLES.filter((s) => s.seq), pick.style)}</select></label>
     <label id="l-cls">동작 <select id="f-cls">${opts(CLASSES, pick.cls)}</select></label>
     <p class="how" id="how"></p>
     <p class="file" id="file"></p>

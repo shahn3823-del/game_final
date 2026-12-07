@@ -13,12 +13,13 @@ export const DEFAULTS = {
   names: ['안상현', '이준우', '이지우', '이창수', '신예림', '임준호'],
 };
 
-// 기본값 ← 이 폰에 저장된 값 ← 설정 링크. 비어 있는 값은 덮어쓰지 않는다
+// 기본값 ← 이 폰에 저장된 값 ← 설정 링크. 비어 있는 값은 덮어쓰지 않는다.
+// 이름이 앞 층보다 짧으면 모자란 자리는 앞 층 것을 남긴다(예전 5명짜리 링크·저장값이 6번째 사람을 지우지 않게)
 export function mergeSetup(...layers) {
   const out = { up: '', names: [] };
   for (const l of layers) {
     if (l?.up) out.up = l.up;
-    if (l?.names?.length) out.names = l.names;
+    if (l?.names?.length) out.names = [...l.names, ...out.names.slice(l.names.length)];
   }
   return out;
 }
