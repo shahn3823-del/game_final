@@ -10,6 +10,13 @@ import { RECORD, CLASSES, STYLES, PEOPLE, SEQ, seqPlan, fileName, cueAt, toCsv, 
 import { platformOf, normalizeSample } from '../core/device.js';
 import { PLACE, level, checkPush, checkTurn, tiltSummary } from '../core/placement.js';
 import { putFile, allFiles, clearFiles } from './store.js';
+import { parseSetup, setupHash, cleanUp, cleanNames, labelOf } from './setup.js';
+
+// 조 설정(자동 업로드 주소, 사람 이름): 설정 링크의 # 뒤에서 한 번 읽어 이 폰에 기억한다. 저장소에는 적지 않는다
+const CFG_KEY = 'ddongbus:record:cfg';
+const cfg = { up: '', names: [], ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}'), ...parseSetup(location.hash) };
+const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+if (location.hash) { saveCfg(); history.replaceState(null, '', location.pathname + location.search); }
 
 const params = new URLSearchParams(location.search);
 const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
@@ -45,7 +52,7 @@ document.getElementById('app').innerHTML = `
   </details>
   <div class="setup" id="form">
     <label>장소 <input id="f-place" value="${pick.place}" maxlength="12" autocomplete="off"></label>
-    <label>사람 <select id="f-person">${opts(PEOPLE, pick.person)}</select></label>
+    <label>사람 <select id="f-person"></select></label>
     <label>방식 <select id="f-style">${opts(STYLES, pick.style)}</select></label>
     <label id="l-cls">동작 <select id="f-cls">${opts(CLASSES, pick.cls)}</select></label>
     <p class="how" id="how"></p>
@@ -71,11 +78,20 @@ document.getElementById('app').innerHTML = `
   </dl>
   <table class="tally" id="tally"></table>
   <div class="setup" id="box">
-    <p class="how"><b>이 폰에 모인 녹화: <span id="b-count">0</span>개</b><br>저장할 때마다 여기에도 쌓여요. 다 끝나면 한꺼번에 드라이브로 보내요.</p>
+    <p class="how"><b>이 폰에 모인 녹화: <span id="b-count">0</span>개</b> · <span id="b-up"></span><br>저장할 때마다 여기에도 쌓여요.</p>
+    <button id="btn-retry">안 올라간 것 다시 올리기</button>
     <button id="btn-share">드라이브로 보내기 (공유)</button>
     <button id="btn-again">전부 다시 내려받기</button>
     <button id="btn-clear">보낸 뒤 비우기</button>
     <p class="file" id="b-list"></p>
+    <details class="place" id="cfg">
+      <summary>조 설정 <b id="cfg-badge"></b></summary>
+      <p class="how">한 사람이 넣고 [설정 링크 복사]로 조 채팅방에 올리면, 그 링크로 연 폰은 같은 설정이 돼요. 공개된 곳에는 올리지 마세요.</p>
+      <label>이름(P1부터, 쉼표로) <input id="cfg-names" autocomplete="off" placeholder="예: 가나, 다라, 마바"></label>
+      <label>자동 업로드 주소 <input id="cfg-up" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <button id="btn-cfg">설정 저장</button>
+      <button id="btn-link">설정 링크 복사</button>
+    </details>
   </div>
   <p class="note" id="msg"></p>
 `;
@@ -97,6 +113,13 @@ const nextName = () => {
   return (sim ? 'SIM_' : '') + fileName({ month: d.getMonth() + 1, day: d.getDate(), ...pick, cls: clsForName(), n: nextN() });
 };
 
+// 이름을 넣었으면 그 수만큼만 보인다. 파일 이름에는 P번호만 쓴다(이름을 데이터에 남기지 않는다)
+const people = () => (cfg.names.length ? PEOPLE.slice(0, cfg.names.length) : PEOPLE);
+function drawPeople() {
+  if (!people().includes(pick.person)) pick.person = 'P1';
+  $('f-person').innerHTML = people().map((p) => `<option value="${p}"${p === pick.person ? ' selected' : ''}>${labelOf(p, cfg.names)}</option>`).join('');
+}
+
 function drawForm() {
   const s = STYLES.find((x) => x.id === pick.style);
   $('l-cls').hidden = isSeq();
@@ -110,7 +133,7 @@ function drawForm() {
   $('file').textContent = nextName();
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   $('s-count').textContent = `${total}개 (이 폰 기준)`;
-  $('tally').innerHTML = `<tr><th></th><th>5동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${PEOPLE.map((p) => `<tr><th>${p}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
+  $('tally').innerHTML = `<tr><th></th><th>5동작</th>${CLASSES.map((x) => `<th>${x.id}</th>`).join('')}</tr>${people().map((p) => `<tr><th>${labelOf(p, cfg.names)}</th><td>${counts[`${p}_${SEQ.cls}_seq`] ?? 0}</td>${CLASSES.map((x) => {
     const mix = counts[`${p}_${x.id}_mix`] ?? 0;
     const onoff = counts[`${p}_${x.id}_onoff`] ?? 0;
     return `<td>${mix}${onoff ? `+${onoff}` : ''}</td>`;
@@ -256,11 +279,51 @@ function download(name, text) {
 
 // ── 모인 녹화: 저장할 때마다 이 폰의 브라우저 안에도 넣어 두고, 한꺼번에 보내거나 다시 받는다
 let box = []; // { name, text, savedAt }
+const pending = () => box.filter((x) => x.up !== 'ok');
 function drawBox() {
   $('b-count').textContent = box.length;
-  $('b-list').textContent = box.map((x) => x.name).join(' · ');
+  $('b-up').textContent = cfg.up ? `드라이브에 올라간 것 ${box.length - pending().length}개` : '자동 업로드 꺼짐(아래 "조 설정")';
+  $('b-list').textContent = box.map((x) => `${x.name}${x.up === 'ok' ? ' ✓' : x.up === 'fail' ? ' ✗' : ''}`).join(' · ');
   for (const id of ['btn-share', 'btn-again', 'btn-clear']) $(id).disabled = box.length === 0;
+  $('btn-retry').hidden = !cfg.up;
+  $('btn-retry').disabled = pending().length === 0;
+  $('cfg-badge').textContent = `${cfg.names.length ? `이름 ${cfg.names.length}명` : '이름 없음'} · 자동 업로드 ${cfg.up ? '켜짐' : '꺼짐'}`;
 }
+
+// 자동 업로드: 조 설정의 Apps Script 주소로 CSV 한 개를 보낸다. 그 스크립트가 조 드라이브 폴더에 파일로 넣는다.
+// 실패해도 파일은 이 폰에 남아 있어 다시 올릴 수 있다. 글자 그대로 보낸다(text/plain 이라 사전 요청이 없다)
+async function upload(item) {
+  if (!cfg.up) return false;
+  try {
+    const res = await fetch(cfg.up, { method: 'POST', body: JSON.stringify({ name: item.name, text: item.text }) });
+    const j = await res.json();
+    item.up = j.ok ? 'ok' : 'fail';
+  } catch { item.up = 'fail'; }
+  putFile(item).catch(() => {});
+  drawBox();
+  return item.up === 'ok';
+}
+$('btn-retry').addEventListener('click', async () => {
+  const list = pending();
+  $('btn-retry').disabled = true;
+  let ok = 0;
+  for (const item of list) { say(`올리는 중 ${ok + 1} / ${list.length}`); if (await upload(item)) ok += 1; }
+  say(`${ok} / ${list.length}개 올라갔어요${ok < list.length ? '. 인터넷과 조 설정의 주소를 확인해요' : ''}`);
+});
+
+$('cfg-names').value = cfg.names.join(', ');
+$('cfg-up').value = cfg.up;
+$('btn-cfg').addEventListener('click', () => {
+  const raw = $('cfg-up').value.trim();
+  cfg.names = cleanNames($('cfg-names').value);
+  cfg.up = cleanUp(raw);
+  saveCfg(); drawPeople(); persist(); drawForm(); drawBox();
+  say(raw && !cfg.up ? '업로드 주소는 https://script.google.com/macros/s/ 로 시작해야 해요' : '설정을 저장했어요');
+});
+$('btn-link').addEventListener('click', async () => {
+  const link = `${location.origin}${location.pathname}${setupHash(cfg)}`;
+  try { await navigator.clipboard.writeText(link); say('설정 링크를 복사했어요. 조 채팅방에만 올려요'); } catch { prompt('이 링크를 복사해요', link); }
+});
 allFiles().then((list) => { box = list; drawBox(); }).catch(() => { $('box').hidden = true; });
 drawBox();
 
@@ -285,11 +348,13 @@ $('btn-save').addEventListener('click', () => {
   const name = nextName();
   const text = toCsv(st.samples);
   download(name, text);
-  box.push({ name, text, savedAt: Date.now() }); drawBox();
-  putFile(name, text).catch(() => say(`저장: ${name} (폰 안 보관은 실패. 내려받은 파일을 쓰세요)`));
+  const item = { name, text, savedAt: Date.now() };
+  box.push(item); drawBox();
+  putFile(item).catch(() => say(`저장: ${name} (폰 안 보관은 실패. 내려받은 파일을 쓰세요)`));
   counts[key()] = (counts[key()] ?? 0) + 1;
   persist(); st.samples = []; show('idle'); drawForm();
-  say(`저장: ${name}`);
+  say(cfg.up ? `저장: ${name} · 드라이브에 올리는 중` : `저장: ${name}`);
+  if (cfg.up) upload(item).then((ok) => say(ok ? `저장: ${name} · 드라이브에 올라갔어요 ✓` : `저장: ${name} · 드라이브 올리기 실패. 아래 [안 올라간 것 다시 올리기]`));
 });
 $('btn-drop').addEventListener('click', () => { st.samples = []; show('idle'); say('버렸어요'); });
 
@@ -341,5 +406,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+drawPeople();
 drawForm();
 requestAnimationFrame(frame);

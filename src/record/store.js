@@ -1,5 +1,5 @@
-// 저장한 녹화 CSV를 이 폰의 브라우저 안(IndexedDB)에 보관한다. 나중에 한꺼번에 드라이브로 보내거나 다시 받기 위해서.
-// 어디로도 자동으로 보내지 않는다. 내용은 저장할 때의 CSV 글자 그대로.
+// 저장한 녹화 CSV를 이 폰의 브라우저 안(IndexedDB)에 보관한다. 올리기가 실패했을 때 다시 올리거나 다시 받기 위해서.
+// 내용은 저장할 때의 CSV 글자 그대로. item: { name, text, savedAt, up: 'ok' | 'fail' | undefined }
 const DB = 'ddongbus-record';
 const STORE = 'files';
 
@@ -20,6 +20,6 @@ function run(mode, fn) {
   }));
 }
 
-export const putFile = (name, text) => run('readwrite', (s) => s.put({ name, text, savedAt: Date.now() }));
+export const putFile = (item) => run('readwrite', (s) => s.put(item));
 export const allFiles = () => run('readonly', (s) => s.getAll()).then((list) => (list ?? []).sort((a, b) => a.savedAt - b.savedAt));
 export const clearFiles = () => run('readwrite', (s) => s.clear());
