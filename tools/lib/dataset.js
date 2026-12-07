@@ -19,7 +19,8 @@ export const usable = (meta) => meta.style === DATA.trainStyle || (meta.style ==
 
 export const CLASS_IDS = CLASSES.map((c) => c.id);
 
-const NAME = /^(\d{4})_([^_]+)_(P\d+)_([a-z]+)_([a-z]+)_(\d+)\.csv$/;
+// 끝의 _dup<숫자>는 드라이브 업로드가 같은 이름을 덮어쓰지 않으려고 붙인 것(tools/drive-upload.gs). 파일 번호는 그대로다
+const NAME = /^(\d{4})_([^_]+)_(P\d+)_([a-z]+)_([a-z]+)_(\d+)(?:_dup\d+)?\.csv$/;
 
 export function parseName(file) {
   const m = NAME.exec(file);
