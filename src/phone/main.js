@@ -22,6 +22,12 @@ import { STATION_OF_CARD, STATION_NAME } from '../shared/stations.js';
 
 const params = new URLSearchParams(location.search);
 const sim = params.get('sim') === '1';
+// ?demo=1: 촬영용 표시(인식 동작·확신·모델/규칙·지연·출력). 판단(gate)·특징·추론은 그대로, 보여 주기만 한다.
+// 이때 진동·소리는 "문지기가 인정한 순간"에만 낸다(인정 전 센 것마다 울리는 진동은 끈다).
+// ?fast=1: 짧은 판(영차 약 7번에 100%). 촬영 1분 안에 끝나게
+const demo = params.get('demo') === '1';
+if (params.get('fast') === '1') Object.assign(GAME, GAME.fast);
+document.body.classList.toggle('demo', demo);
 document.body.classList.toggle('flip', params.get('flip') === '1'); // 폰 윗부분을 오른쪽으로 거치했을 때
 const room = roomFromUrl(location.search);
 const txKind = transportFromUrl(location.search, import.meta.env.DEV);
@@ -38,6 +44,8 @@ const st = {
   log: [],
   trial: null, trialsDone: 0, // 측정 모드: 지금 하는 시험 { n, kind, exhibit, person, session, startAt, from }
 };
+// 촬영용(?demo=1) 표시 상태. 판단에는 쓰지 않는다
+const dm = { pumpT: null, degT: null, pred: null, inferMs: null, latMs: null, outAt: 0, outN: 0, outTotal: 0, audio: null };
 // 기기 종류(아이폰과 갤럭시는 가속도 부호가 반대). ?device=ios|android 로 직접 고를 수 있다
 const platform = ['ios', 'android'].includes(params.get('device')) ? params.get('device') : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 transport.onStatus((s) => { st.tx = s; });
@@ -71,6 +79,14 @@ document.getElementById('app').innerHTML = `
   <div class="side">
     <div class="slots"><div class="slot"></div><div class="slot"></div></div>
     <p class="note" id="g-msg"></p>
+    ${demo ? `<div class="demo" id="demo">
+      <div class="d-top"><span id="d-clock">00:00.0</span><span id="d-src">-</span></div>
+      <div class="d-label" id="d-label">-</div>
+      <div class="d-bars" id="d-bars"></div>
+      <div class="d-row"><span>판단</span><b id="d-gate">-</b></div>
+      <div class="d-row"><span>지연</span><b id="d-lat">-</b></div>
+      <div class="d-out" id="d-out">출력 대기</div>
+    </div>` : ''}
   </div>
   <details class="staff"${sim ? ' open' : ''}>
     <summary>조원용</summary>
@@ -116,11 +132,14 @@ function onSample(raw) {
   gate.observe(sample.t_ms + st.tOffset, c);
   recent.push(sample);
   while (recent.length && sample.t_ms - recent[0].t_ms > FEATURE_CFG.windowMs) recent.shift();
-  // 동작이 읽힌 순간의 진동은 문지기와 무관하게 바로
-  if (c.pumps) navigator.vibrate?.(30);
+  // 촬영용: 마지막으로 센 동작의 센서 시각(폰 시계 기준). 지연 = 이 시각 → 출력
+  if (c.pumps) dm.pumpT = sample.t_ms + st.tOffset;
+  if (c.deg) dm.degT = sample.t_ms + st.tOffset;
+  // 동작이 읽힌 순간의 진동은 문지기와 무관하게 바로(촬영용 ?demo=1 에서는 인정된 순간에만 울린다)
+  if (c.pumps && !demo) navigator.vibrate?.(30);
   st.aim += c.turn; // 물줄기 방향(오른쪽 +). 게임 시간마다 모아서 넣는다
   st.degBuzz += c.deg;
-  if (st.degBuzz >= GAME.jetDeg) { st.degBuzz -= GAME.jetDeg; navigator.vibrate?.(30); }
+  if (st.degBuzz >= GAME.jetDeg) { st.degBuzz -= GAME.jetDeg; if (!demo) navigator.vibrate?.(30); }
 }
 $('btn-sensor').addEventListener('click', async () => {
   try {
@@ -232,12 +251,15 @@ setInterval(() => {
   const cue = cueOf(game);
   // 모델이 있으면 최근 2초로 추론한다. 샘플이 모자라 특징을 못 만들면 null → 문지기가 규칙으로 판단
   const x = model ? features(recent) : null;
-  const j = gate.judge(t0, cue, x ? predict(model, x) : null);
+  const pred = x ? predict(model, x) : null;
+  const tInfer = performance.now();
+  const j = gate.judge(t0, cue, pred);
   if (j.credited > 0) {
     if (cue === 'pump') for (let i = 0; i < j.credited; i++) dispatch({ type: 'pump' });
     else dispatch({ type: 'rotate', deg: j.credited });
   }
   st.judge = j;
+  if (demo) demoJudge(j, pred, tInfer - t0, cue);
   if (st.log.length < CONFIG.logMaxRows) {
     st.log.push(logRow({ t: Date.now() - st.startedAt, session: st.trial?.session ?? session, exhibit: game.scene, state: game.phase, j, progress: percent(game) / 100, procMs: performance.now() - t0, ble: st.ble }));
   }
@@ -250,6 +272,58 @@ setInterval(() => {
     else $('t-info').textContent = `T${st.trial.n} ${k.name} 진행 중 · ${Math.floor(elapsed / 1000)}초${k.durationMs ? ` / ${k.durationMs / 1000}초` : ''}`;
   }
 }, GATE.judgeMs);
+
+// ── 촬영용(?demo=1): 인정된 순간에만 진동 + 소리, 그리고 지연을 잰다. 판단은 위의 문지기 결과를 그대로 쓴다
+const LABEL_KO = { pump: '영차영차 (앞뒤)', dance: '좌우 왔다갔다', move: '그냥 이동', still: '가만히' };
+const SHORT_KO = { pump: '영차', dance: '좌우', move: '이동', still: '가만히' };
+function beep() {
+  const a = dm.audio;
+  if (!a) return;
+  const o = a.createOscillator(); const g = a.createGain();
+  o.frequency.value = 880; g.gain.setValueAtTime(0.25, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.15);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.16);
+}
+if (demo) {
+  // 소리는 사용자가 한 번 누른 뒤에만 낼 수 있다(센서 허용 버튼 등 아무 버튼)
+  document.addEventListener('click', () => {
+    try { dm.audio ??= new AudioContext(); dm.audio.resume(); } catch { /* 소리 없이 진동만 */ }
+  });
+}
+function demoJudge(j, pred, inferMs, cue) {
+  dm.pred = pred; dm.inferMs = pred ? inferMs : null;
+  if (j.credited > 0) {
+    navigator.vibrate?.(80);
+    beep();
+    const tOut = performance.now();
+    const tIn = cue === 'pump' ? dm.pumpT : dm.degT;
+    dm.latMs = tIn == null ? null : tOut - tIn;
+    dm.outAt = tOut; dm.outN = cue === 'pump' ? j.credited : Math.round(j.credited);
+    dm.outTotal += 1;
+  }
+}
+const SRC_TEXT = {
+  model: ['모델', '인정'], low_confidence: ['모델', '안 함'],
+  rule: ['규칙', '인정'], rule_closed: ['규칙', '안 함'], no_model_rule: ['규칙(모델 없음)', '인정'], no_model_closed: ['규칙(모델 없음)', '안 함'],
+  sensor_gap: ['-', '센서 끊김'], no_cue: ['-', '전시 시작 전'],
+};
+function renderDemo() {
+  const now = performance.now();
+  const el = (Date.now() - st.startedAt) / 1000;
+  $('d-clock').textContent = `${String(Math.floor(el / 60)).padStart(2, '0')}:${(el % 60).toFixed(1).padStart(4, '0')}`;
+  $('d-src').textContent = model ? `폰 안 랜덤포레스트 ${model.trees.length}그루` : `모델 ${modelNote}`;
+  const p = dm.pred;
+  $('d-label').textContent = p ? `${LABEL_KO[p.label] ?? p.label} ${Math.round(p.p * 100)}%` : (st.sensor === 'on' ? '판단 중…' : '센서 허용 필요');
+  $('d-bars').innerHTML = p ? model.classes.map((c, k) => `<i class="${c === p.label ? 'top' : ''}"><em style="width:${Math.round(p.probs[k] * 100)}%"></em><span>${SHORT_KO[c] ?? c}${Math.round(p.probs[k] * 100)}</span></i>`).join('') : '';
+  const j = st.judge;
+  const [src, verdict] = j ? (SRC_TEXT[j.reason] ?? [j.reason, '']) : ['-', '-'];
+  $('d-gate').textContent = j ? `${src} · ${j.cue === 'pump' ? '영차 기다림' : j.cue === 'spin' ? '좌우 기다림' : '요청 없음'} → ${verdict}` : '-';
+  $('d-gate').className = j?.open ? 'ok' : '';
+  $('d-lat').textContent = `추론 ${dm.inferMs == null ? '-' : dm.inferMs.toFixed(1)}ms · 센서→출력 ${dm.latMs == null ? '-' : Math.round(dm.latMs)}ms`;
+  const fresh = now - dm.outAt < 600;
+  $('d-out').textContent = fresh ? `▶ 진동 + 소리 + 게이지 +${dm.outN}` : `출력 ${dm.outTotal}번`;
+  $('d-out').classList.toggle('on', fresh);
+}
+if (demo) setInterval(renderDemo, 100);
 
 // ── 게임 시간
 let lastTick = performance.now();

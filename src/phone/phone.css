@@ -36,6 +36,28 @@
 .phone .staff { text-align: left; }
 .phone .staff summary { font-size: 16px; opacity: .7; padding: 6px 0; }
 .phone .staff .simrow { margin-bottom: 10px; }
+/* 촬영용(?demo=1): 원과 칸을 줄이고 오른쪽에 인식·판단·지연·출력 표시 */
+.phone.demo .ring { width: 58vmin; height: 58vmin; }
+.phone.demo .ring b { font-size: 17vmin; }
+.phone.demo .side { justify-items: stretch; gap: 1.5vmin; }
+.phone.demo .slots { display: flex; gap: 3vmin; justify-content: center; }
+.phone.demo .side .slot { width: 13vmin; height: 13vmin; }
+.phone.demo .note { min-height: 0; margin: 0; font-size: 4vmin; text-align: center; }
+.phone .demo { background: var(--paper); color: var(--ink); border-radius: 2.5vmin; padding: 2vmin 2.5vmin; display: grid; gap: 1.2vmin;
+  font-size: 3.6vmin; font-variant-numeric: tabular-nums; text-align: left; }
+.phone .demo .d-top { display: flex; justify-content: space-between; opacity: .75; font-size: 3vmin; }
+.phone .demo .d-label { font-size: 7vmin; line-height: 1.1; }
+.phone .demo .d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: .8vmin 2vmin; }
+.phone .demo .d-bars i { position: relative; display: block; height: 4.6vmin; border-radius: 1vmin; box-shadow: inset 0 0 0 .4vmin var(--ink); overflow: hidden; font-style: normal; }
+.phone .demo .d-bars em { position: absolute; inset: 0 auto 0 0; background: rgba(0, 0, 0, .18); }
+.phone .demo .d-bars i.top em { background: var(--pink); }
+.phone .demo .d-bars span { position: relative; padding-left: 1vmin; font-size: 3vmin; line-height: 4.6vmin; }
+.phone .demo .d-row { display: flex; gap: 2vmin; }
+.phone .demo .d-row span { opacity: .6; flex: none; }
+.phone .demo .d-row b { font-weight: 400; }
+.phone .demo .d-row b.ok { text-decoration: underline; text-decoration-thickness: .5vmin; }
+.phone .demo .d-out { font-size: 5vmin; text-align: center; border-radius: 1.5vmin; padding: .6vmin; box-shadow: inset 0 0 0 .4vmin var(--ink); }
+.phone .demo .d-out.on { background: var(--ink); color: var(--paper); }
 /* 측정 모드 */
 .phone .trial { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; margin-bottom: 10px;
   background: var(--paper); border-radius: 16px; padding: 12px; font-size: 15px; }
