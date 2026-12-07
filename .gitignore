@@ -17,3 +17,6 @@ dist/
 
 # Claude Code 로컬 설정
 .claude/
+
+# 드라이브 색인 파일의 ID(이 PC 에만)
+data/drive.local.json

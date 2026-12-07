@@ -13,6 +13,8 @@ function doPost(e) {
     if (!/^[0-9A-Za-z가-힣_]{1,80}\.csv$/.test(name)) return out({ ok: false, error: 'name' });
     if (!text.startsWith('t_ms,') || text.length > MAX_CHARS) return out({ ok: false, error: 'text' });
     const folder = DriveApp.getFolderById(FOLDER_ID);
+    // 내용까지 같은 파일이 이미 있으면 다시 만들지 않는다(다시 올리기를 여러 번 눌러도 중복이 생기지 않게)
+    if (sameExists(folder, name, text)) return out({ ok: true, name: name, same: true });
     // 같은 이름이 있으면 덮어쓰지 않고 시각을 붙인다(두 폰이 같은 번호로 올릴 수 있다)
     const saved = folder.getFilesByName(name).hasNext() ? name.replace(/\.csv$/, '_dup' + Date.now() + '.csv') : name;
     const file = folder.createFile(saved, text, 'text/csv');
@@ -30,8 +32,10 @@ const MIN_MS = 54000;
 const MIN_HZ = 30;
 function doGet() {
   try {
-    const it = DriveApp.getFolderById(FOLDER_ID).getFiles();
+    const folder = DriveApp.getFolderById(FOLDER_ID);
+    const it = folder.getFiles();
     const people = {};
+    const rows = [];
     while (it.hasNext()) {
       const f = it.next();
       if (f.isTrashed()) continue;
@@ -41,11 +45,58 @@ function doGet() {
       if (d !== 'ok' && d !== 'bad') { d = usable(f.getBlob().getDataAsString()) ? 'ok' : 'bad'; f.setDescription(d); }
       const p = people[m[1]] || (people[m[1]] = { ok: 0, bad: 0 });
       p[d] += 1;
+      rows.push([f.getName(), f.getId(), f.getSize()].join(','));
     }
+    writeIndex(folder, rows);
     return out({ ok: true, people: people, at: Date.now() });
   } catch (err) {
     return out({ ok: false, error: String(err) });
   }
+}
+
+// 색인: 폴더 안의 _index.csv 에 파일 이름·ID·크기를 적어 둔다. 학습용 PC 가 이 파일 하나만 받아서
+// 새로 올라온 녹화를 찾는다(tools/sync.js). ID 는 웹 응답으로 내보내지 않는다.
+function writeIndex(folder, rows) {
+  const text = 'name,id,size\n' + rows.join('\n') + '\n';
+  const it = folder.getFilesByName('_index.csv');
+  if (it.hasNext()) it.next().setContent(text); else folder.createFile('_index.csv', text, 'text/csv');
+}
+
+// 이름(또는 이름_dup…)이 같고 내용도 같은 파일이 폴더에 있는가
+function sameExists(folder, name, text) {
+  const base = name.replace(/\.csv$/, '');
+  const it = folder.searchFiles('title contains "' + base + '" and trashed = false');
+  while (it.hasNext()) {
+    const f = it.next();
+    const n = f.getName();
+    if (n !== name && n.indexOf(base + '_dup') !== 0) continue;
+    if (f.getBlob().getDataAsString() === text) return true;
+  }
+  return false;
+}
+
+// 정리용(편집기에서 직접 실행): 이름(_dup 제외)이 같고 내용도 같은 파일은 하나만 남기고 휴지통으로 옮긴다
+function trashDups() {
+  const it = DriveApp.getFolderById(FOLDER_ID).getFiles();
+  const groups = {};
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed()) continue;
+    const base = f.getName().replace(/(_dup\d+)?\.csv$/, '');
+    (groups[base] || (groups[base] = [])).push(f);
+  }
+  const names = [];
+  Object.keys(groups).forEach(function (base) {
+    const list = groups[base];
+    if (list.length < 2) return;
+    list.sort(function (a, b) { return a.getName().length - b.getName().length; }); // _dup 이 없는 것을 남긴다
+    const kept = [];
+    list.forEach(function (f) {
+      const text = f.getBlob().getDataAsString();
+      if (kept.indexOf(text) >= 0) { names.push(f.getName()); f.setTrashed(true); } else kept.push(text);
+    });
+  });
+  Logger.log('trashed ' + names.length + ': ' + names.join(', '));
 }
 
 // 정리용(웹에서 부를 수 없다. 편집기에서 직접 실행): 못 쓰는 파일('bad')을 휴지통으로 옮기고 이름을 로그에 남긴다

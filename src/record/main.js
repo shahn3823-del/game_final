@@ -311,7 +311,7 @@ function drawBox() {
   $('b-list').textContent = box.map((x) => `${x.name}${x.up === 'ok' ? ' ✓' : x.up === 'fail' ? ' ✗' : ''}`).join(' · ');
   for (const id of ['btn-share', 'btn-again', 'btn-clear']) $(id).disabled = box.length === 0;
   $('btn-retry').hidden = !cfg.up;
-  $('btn-retry').disabled = pending().length === 0;
+  $('btn-retry').disabled = retrying || pending().length === 0;
   $('cfg-badge').textContent = `${cfg.names.length ? `이름 ${cfg.names.length}명` : '이름 없음'} · 자동 업로드 ${cfg.up ? '켜짐' : '꺼짐'}`;
 }
 
@@ -329,11 +329,15 @@ async function upload(item) {
   if (item.up === 'ok') loadBoard();
   return item.up === 'ok';
 }
+let retrying = false; // 올리는 중에 다시 누르면 같은 파일이 여러 번 올라간다(12/7 실제로 생김)
 $('btn-retry').addEventListener('click', async () => {
+  if (retrying) return;
+  retrying = true;
   const list = pending();
-  $('btn-retry').disabled = true;
   let ok = 0;
-  for (const item of list) { say(`올리는 중 ${ok + 1} / ${list.length}`); if (await upload(item)) ok += 1; }
+  try {
+    for (const item of list) { say(`올리는 중 ${ok + 1} / ${list.length}`); if (await upload(item)) ok += 1; }
+  } finally { retrying = false; drawBox(); }
   say(`${ok} / ${list.length}개 올라갔어요${ok < list.length ? '. 인터넷과 조 설정의 주소를 확인해요' : ''}`);
 });
 
