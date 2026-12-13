@@ -1,0 +1,72 @@
+/* 측정 앱(/measure/): 옆에 선 진행자가 누른다. 한 화면에 할 일 하나, 버튼 64px 이상, 글자 20px 이상.
+   게임 화면이 아니다(그림·캐릭터 없음). 전시 색 띠: 영차영차 청록, 물이퐁퐁 진홍 */
+body.measure { background: var(--paper); font-size: 20px; line-height: 1.35; }
+.measure main {
+  min-height: 100dvh; max-width: 960px; margin: 0 auto; padding: 14px 20px;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+}
+.measure h1 { font-size: 34px; font-weight: 400; }
+.measure h1 small { font-size: 18px; opacity: .7; }
+.measure h1.huge { font-size: 52px; text-align: center; }
+.measure h1.count { font-size: min(34vmin, 200px); line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.measure h1.result { font-size: 30px; }
+
+.measure button, .measure a.btn {
+  font: inherit; font-size: 22px; min-height: 64px; padding: 10px 20px; border: 0; border-radius: 16px;
+  background: var(--ink); color: var(--paper); text-decoration: none; text-align: center;
+  display: grid; place-items: center; touch-action: manipulation; user-select: none;
+}
+.measure button.big { font-size: 30px; min-height: 88px; width: 100%; }
+.measure button.go { background: #1B7F3B; }
+.measure button.small { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); font-size: 20px; }
+.measure button.tiny { align-self: flex-start; opacity: .75; }
+.measure button:disabled { opacity: .35; }
+
+.measure .band { padding: 10px 16px; border-radius: 14px; color: #fff; font-size: 24px; }
+.measure .band.yeongcha { background: #0B7F86; }
+.measure .band.water { background: #B8155A; }
+.measure .who { font-size: 20px; opacity: .75; }
+.measure .todo { font-size: 30px; }
+.measure .todo.small { font-size: 22px; opacity: .85; }
+.measure .expect { font-size: 20px; opacity: .75; }
+.measure .msg { color: #B3261E; min-height: 1.4em; }
+.measure .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.measure .row.spread { justify-content: space-between; }
+.measure .row > button { flex: 1; }
+.measure .box { background: var(--mint); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.measure input[type=number], .measure textarea {
+  font: inherit; font-size: 22px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink);
+}
+.measure input[type=number] { width: 110px; min-height: 56px; }
+.measure input[type=checkbox] { width: 28px; height: 28px; vertical-align: middle; }
+.measure textarea { width: 100%; resize: none; }
+
+/* 준비 화면 점검 4줄 */
+.measure .checks { list-style: none; padding: 0; display: grid; gap: 8px; }
+.measure .checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; border-radius: 14px; background: var(--mint); }
+.measure .checks li::before { content: '✗'; color: #B3261E; font-size: 26px; width: 26px; }
+.measure .checks li.ok::before { content: '✓'; color: #1B7F3B; }
+.measure .checks li b { font-weight: 400; min-width: 6.5em; }
+.measure .checks li span { flex: 1; min-width: 8em; color: #B3261E; overflow-wrap: anywhere; }
+.measure .checks li.ok span { color: #1B7F3B; }
+.measure .checks li button { min-height: 56px; }
+
+/* 측정 중 */
+.measure .gauge { position: relative; height: min(34vmin, 180px); border-radius: 24px; overflow: hidden; background: var(--mint); box-shadow: inset 0 0 0 4px var(--ink); }
+.measure .gauge i { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 1%); background: var(--yellow); transition: width .25s linear; }
+.measure .gauge b { position: relative; display: grid; place-items: center; height: 100%; font-size: min(26vmin, 130px); font-weight: 400; font-variant-numeric: tabular-nums; }
+.measure .time { font-size: 30px; font-variant-numeric: tabular-nums; }
+.measure .judge { font-size: 30px; padding: 4px 18px; border-radius: 999px; background: var(--mint); }
+.measure .judge.ok { background: #1B7F3B; color: #fff; }
+
+/* 결과·끝 */
+.measure .up { font-size: 22px; }
+.measure .up.ok { color: #1B7F3B; }
+.measure .up.fail { color: #B3261E; }
+.measure .steps { padding-left: 1.4em; display: grid; gap: 4px; font-size: 22px; }
+.measure .filelist { max-height: 44dvh; overflow: auto; border-radius: 12px; background: var(--mint); padding: 8px 12px; }
+.measure .filelist table { width: 100%; border-collapse: collapse; font-size: 16px; font-family: ui-monospace, monospace; }
+.measure .filelist td { padding: 4px 6px; overflow-wrap: anywhere; }
+.measure .filelist td:last-child { white-space: nowrap; text-align: right; font-family: Jua, sans-serif; }
+.measure .filelist tr.ok td:last-child { color: #1B7F3B; }
+.measure .filelist tr.fail td:last-child { color: #B3261E; }

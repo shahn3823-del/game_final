@@ -17,6 +17,7 @@ export default defineConfig({
         screen: resolve(import.meta.dirname, 'screen/index.html'),
         play: resolve(import.meta.dirname, 'play/index.html'),
         record: resolve(import.meta.dirname, 'record/index.html'),
+        measure: resolve(import.meta.dirname, 'measure/index.html'),
       },
     },
   },
