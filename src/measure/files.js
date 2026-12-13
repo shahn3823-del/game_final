@@ -15,8 +15,9 @@ export const baseOf = (date) => date.toISOString().replace(/[-:]/g, '').slice(0,
 export const logFileName = (session) => `loop_log_${session}.csv`;        // 끝까지 간 시험
 export const cutFileName = (session) => `loopcut_${session}.csv`;         // 끊은 시험(통계에 넣지 않는다)
 export const testFileName = (base) => `looptest_${base}.csv`;             // 준비 화면의 연결 시험
-export const notesFileName = (base) => `loop_notes_${base}.csv`;          // 메모
-export const allFileName = (base) => `loop_log_all_${base}.csv`;          // 비상용: 폰에 한 파일로 내려받기
+const tail = (person) => (person ? `_${person}` : '');                    // 각자 폰으로 할 때는 사람 번호를 붙인다
+export const notesFileName = (base, person) => `loop_notes_${base}${tail(person)}.csv`;   // 메모
+export const allFileName = (base, person) => `loop_log_all_${base}${tail(person)}.csv`;   // 비상용: 폰에 한 파일로 내려받기
 export const simName = (name) => `sim_${name}`;                           // ?sim=1 로 만든 것(올리지 않는다)
 export const isSimName = (name) => name.startsWith('sim_');
 

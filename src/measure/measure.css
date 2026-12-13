@@ -41,6 +41,9 @@ body.measure { background: var(--paper); font-size: 20px; line-height: 1.35; }
 .measure input[type=checkbox] { width: 28px; height: 28px; vertical-align: middle; }
 .measure textarea { width: 100%; resize: none; }
 
+.measure .people { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.measure .people button { padding: 10px 6px; }
+
 /* 준비 화면 점검 4줄 */
 .measure .checks { list-style: none; padding: 0; display: grid; gap: 8px; }
 .measure .checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; border-radius: 14px; background: var(--mint); }

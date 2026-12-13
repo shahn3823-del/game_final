@@ -11,8 +11,8 @@ import { GAME } from '../core/game.js';
 import { kindOf, parseLog, trialStats } from '../core/trials.js';
 import { CONFIG } from '../shared/config.js';
 import { STATION_NAME } from '../shared/stations.js';
-import { DEFAULTS, cleanUp } from '../record/setup.js';
-import { KIND_SHORT, MOTION, tName, tTo, guideOf, newProgress, currentTrial, complete, redoLast, cut, doneOf, resumeText } from './plan.js';
+import { DEFAULTS, cleanUp, labelOf } from '../record/setup.js';
+import { PEOPLE, KIND_SHORT, MOTION, tName, tTo, guideOf, newProgress, currentTrial, complete, redoLast, cut, doneOf, resumeText } from './plan.js';
 import { HEAD, okName, baseOf, logFileName, cutFileName, testFileName, notesFileName, allFileName, simName, isSimName, logCsv, TEST_TEXT, notesCsv, resultText, soakText } from './files.js';
 import { createRunner, modelProblem, modelNote } from './runner.js';
 import { putFile, delFile, allFiles, setKv, getKv } from './store.js';
@@ -70,7 +70,9 @@ function beep(hz = 880, sec = 0.15) {
     o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + sec + 0.01);
   } catch { /* 소리 없이 진동만 */ }
 }
-const titleOf = (t) => `${tName(t.n)} · ${t.person} · ${KIND_SHORT[t.kind]}`;
+// 화면에만 이름을 보인다(녹화 화면과 같은 이름표). 파일 이름·CSV 에는 P번호만 남는다
+const who = (person) => labelOf(person, DEFAULTS.names);
+const titleOf = (t) => `${tName(t.n)} · ${who(t.person)} · ${KIND_SHORT[t.kind]}`;
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // ── 모델(phone/main.js 와 같게 불러온다). 통과하지 못하면 시작할 수 없다
@@ -141,7 +143,7 @@ async function driveTest() {
 // 메모 파일: 진행 상태에서 통째로 다시 만든다. 내용이 그대로고 이미 올라갔으면 다시 보내지 않는다
 function syncNotes() {
   if (!progress?.records.length) return null;
-  const name = fname(notesFileName(progress.base));
+  const name = fname(notesFileName(progress.base, progress.person));
   const text = notesCsv(progress.records, (f) => files.get(f)?.up ?? '');
   const old = files.get(name);
   if (old && old.text === text && (old.up === 'ok' || old.up === 'sim')) return null;
@@ -169,8 +171,8 @@ function download(name, text) {
 function downloadAll() {
   const body = progress.records.filter((r) => r.state === 'ok' && files.has(r.file))
     .map((r) => files.get(r.file).text.split('\n').slice(1).join('\n').trim()).filter(Boolean);
-  download(fname(allFileName(progress.base)), `${HEAD}\n${body.join('\n')}\n`);
-  setTimeout(() => download(fname(notesFileName(progress.base)), notesCsv(progress.records, (f) => files.get(f)?.up ?? '')), 700);
+  download(fname(allFileName(progress.base, progress.person)), `${HEAD}\n${body.join('\n')}\n`);
+  setTimeout(() => download(fname(notesFileName(progress.base, progress.person)), notesCsv(progress.records, (f) => files.get(f)?.up ?? '')), 700);
 }
 
 // ── 시험 흐름
@@ -296,7 +298,8 @@ const SCREENS = {
         <li id="c-awake"><b>화면 켜 두기</b><span></span></li>
         <li id="c-drive"><b>드라이브 연결</b><span></span><button id="b-drive">연결 시험</button><button id="b-skip" class="small" hidden>연결 없이 시작 (폰에 저장)</button></li>
       </ul>
-      ${saved ? `<div class="box"><p>${esc(resumeText(saved))}</p><div class="row"><button id="b-resume" class="go">이어서</button><button id="b-fresh" class="small">처음부터</button></div></div>` : ''}
+      ${saved ? `<div class="box"><p>${esc(resumeText(saved, who))}</p><div class="row"><button id="b-resume" class="go">이어서</button><button id="b-fresh" class="small">처음부터</button></div></div>`
+    : runner ? '' : `<div class="box"><p>누구 폰인가요? 자기 이름을 눌러요 (자기 몫만 해요)</p><div class="people">${PEOPLE.map((p) => `<button data-p="${p}" class="${progress?.person === p ? 'go' : 'small'}">${esc(who(p))}</button>`).join('')}</div></div>`}
       <button id="b-start" class="big go" disabled>시작</button>
       <button id="b-files" class="small">파일·올리기 상태</button>
       <p class="msg" id="msg"></p>`;
@@ -307,9 +310,11 @@ const SCREENS = {
       $('b-resume').onclick = () => { progress = settleInterrupted(saved); saved = null; save(); render(); };
       $('b-fresh').onclick = () => {
         if (!confirm('처음(T01)부터 다시 할까요? 이미 올린 파일은 그대로 남아요.')) return;
-        settleInterrupted(saved); progress = newProgress(openBase); saved = null; save(); render();
+        settleInterrupted(saved); progress = null; saved = null; save(); render();
       };
     }
+    // 이름을 고르면 그 사람 몫(5개, P1 은 무인 60분까지)만 차례에 넣는다. 시작 전에는 다시 고를 수 있다
+    app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { progress = newProgress(openBase, b.dataset.p); save(); render(); }; });
     $('b-start').onclick = () => {
       try { audio ??= new AudioContext(); audio.resume(); } catch { /* 소리 없이 */ }
       try { runner ??= createRunner({ model, platform, base: progress.base }); } catch (err) { st.msg = err.message; return; }
@@ -319,12 +324,12 @@ const SCREENS = {
   },
   seat() {
     const t = currentTrial(progress);
-    const before = progress.seated && progress.seated !== t.person ? `${progress.seated} 끝! 수고했어요. ` : '';
+    const before = progress.seated && progress.seated !== t.person ? `${who(progress.seated)} 끝! 수고했어요. ` : '';
     app.innerHTML = `
       <p class="who">${esc(before)}</p>
-      <h1 class="huge">${t.person} 차례예요. 앉혀 주세요</h1>
-      <p class="who">${t.person} · 5개 중 ${doneOf(progress, t.person)}개 끝</p>
-      <button id="b-seat" class="big go">${t.person} 앉았어요</button>
+      <h1 class="huge">${esc(who(t.person))} 차례예요.<br>휠체어에 앉아 주세요</h1>
+      <p class="who">${esc(who(t.person))} · 5개 중 ${doneOf(progress, t.person)}개 끝</p>
+      <button id="b-seat" class="big go">앉았어요</button>
       <button id="b-files" class="small">파일·올리기 상태</button>`;
     $('b-seat').onclick = () => { progress = { ...progress, seated: t.person }; save(); go('card'); };
     $('b-files').onclick = () => go('end');
@@ -334,7 +339,7 @@ const SCREENS = {
     const g = guideOf(t);
     app.innerHTML = `
       <div class="band ${t.exhibit}">${STATION_NAME[t.exhibit]} · ${MOTION[t.exhibit]}</div>
-      <p class="who">${t.person} · 5개 중 ${doneOf(progress, t.person)}개 끝${progress.redo ? ` · ${tName(t.planN)} 다시 하는 중` : ''}</p>
+      <p class="who">${esc(who(t.person))} · 5개 중 ${doneOf(progress, t.person)}개 끝${progress.redo ? ` · ${tName(t.planN)} 다시 하는 중` : ''}</p>
       <h1>${titleOf(t)}</h1>
       <p class="todo">${esc(g.todo)}</p>
       <p class="expect">${esc(g.expect)} · ${esc(g.limit)}</p>
@@ -412,8 +417,8 @@ const SCREENS = {
   },
   video() {
     app.innerHTML = `
-      <h1>30회 끝! 이제 1분 영상</h1>
-      <p class="todo small">영상은 이 앱이 아니라 원래 폰 화면에서 찍어요 (편집 없이 한 번에).</p>
+      <h1>시험 끝! 이제 1분 영상</h1>
+      <p class="todo small">영상과 무인 60분은 조에서 한 번만 해요 (이 폰 담당). 영상은 이 앱이 아니라 원래 폰 화면에서 찍어요 (편집 없이 한 번에).</p>
       <ol class="steps">
         <li>0–6초: 가만히</li>
         <li>6–14초: 앞뒤로 3~4번 (게이지 절반에서 멈춤)</li>
@@ -498,7 +503,7 @@ function refresh() {
     $('b-drive').disabled = sim || st.drive === 'busy' || st.drive === 'ok';
     $('b-skip').hidden = st.drive !== 'fail';
     $('b-start').disabled = !(ok.model && ok.sensor && ok.awake && ok.drive && progress && !saved);
-    $('msg').textContent = st.msg;
+    $('msg').textContent = st.msg || (!progress && !saved ? '먼저 자기 이름을 골라요' : '');
   } else if (screen === 'run' && runner?.trial) {
     const t = runner.trial;
     const k = kindOf(t.kind);
@@ -534,7 +539,6 @@ Promise.all([allFiles().catch(() => []), getKv(KEY).catch(() => null)]).then(([l
     files.set(f.name, f);
   }
   if (p && (p.idx > 0 || p.records?.length || p.running)) saved = p;
-  else progress = newProgress(openBase);
-  render();
+  render(); // 하던 것이 없으면 이름부터 고른다
 });
 render();

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { LOG_COLUMNS } from '../src/core/gate.js';
 import { GAME } from '../src/core/game.js';
 import { parseLog, trialStats, parseSession, loopStats } from '../src/core/trials.js';
-import { PLAN, PEOPLE, KINDS, RETRY_FROM, guideOf, newProgress, currentTrial, complete, redoLast, cut, doneOf, resumeText } from '../src/measure/plan.js';
+import { PLAN, PEOPLE, KINDS, RETRY_FROM, queueOf, retryFrom, guideOf, newProgress, currentTrial, complete, redoLast, cut, doneOf, resumeText } from '../src/measure/plan.js';
 import { HEAD, okName, baseOf, logFileName, cutFileName, testFileName, notesFileName, allFileName, simName, logCsv, TEST_TEXT, NOTE_COLUMNS, notesCsv, resultText, soakText } from '../src/measure/files.js';
 import { createRunner, modelProblem, modelNote } from '../src/measure/runner.js';
 
@@ -65,6 +65,25 @@ describe('진행 상태', () => {
     expect(doneOf(p, 'P1')).toBe(1);
     const used = p.records.map((r) => r.n);
     expect(new Set(used).size).toBe(used.length);
+  });
+  it('각자 폰: 고른 사람의 5개만 하고, 다시 하는 번호는 사람마다 따로(P1 T41~, P3 T61~)', () => {
+    let p = newProgress(BASE, 'P3');
+    expect(p.queue).toEqual([11, 12, 13, 14, 15]);
+    expect(currentTrial(p)).toMatchObject({ n: 11, person: 'P3', kind: 'normal', exhibit: 'yeongcha' });
+    p = cut(p, rec(currentTrial(p)));
+    expect(currentTrial(p)).toMatchObject({ n: 61, planN: 11 });
+    for (let i = 0; i < 5; i++) p = complete(p, rec(currentTrial(p)));
+    expect(currentTrial(p)).toBe(null);
+    expect(doneOf(p, 'P3')).toBe(5);
+    expect(redoLast(p).idx).toBe(4);
+    // P1 은 5개 뒤에 무인 60분
+    expect(newProgress(BASE, 'P1').queue).toEqual([1, 2, 3, 4, 5, 31]);
+    expect(PEOPLE.map(retryFrom)).toEqual([41, 51, 61, 71, 81, 91]);
+    expect(PEOPLE.flatMap(queueOf).sort((a, b) => a - b)).toEqual(queueOf(null));
+    expect(resumeText(newProgress(BASE, 'P6'), (x) => `이름 (${x})`)).toBe('이름 (P6)의 1번째(T26)부터 이어서 할까요?');
+    expect(okName(notesFileName(BASE, 'P3'))).toBe(true);
+    expect(notesFileName(BASE, 'P3')).toBe(`loop_notes_${BASE}_P3.csv`);
+    expect(allFileName(BASE, 'P3').startsWith('loop_log')).toBe(true);
   });
   it('다 끝나면 null', () => {
     let p = newProgress(BASE);

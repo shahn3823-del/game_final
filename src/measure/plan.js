@@ -41,13 +41,18 @@ export function guideOf({ kind, exhibit }) {
 
 // ── 진행 상태. records 의 한 칸 = 시험 한 번(다시 한 것, 끊은 것 포함)
 //   { n, planN, person, kind, exhibit, session, file, result, note, t, state: 'ok' | 'void' }
-export function newProgress(base) {
-  return { base, idx: 0, retryN: RETRY_FROM, redo: false, seated: null, videoSeen: false, running: null, records: [] };
+// 각자 자기 폰으로 자기 몫만 할 때: person 을 주면 그 사람의 시험만 차례에 넣는다(P1 은 5개 + 무인 60분).
+// 다시 하는 번호는 사람마다 따로: P1 T41~, P2 T51~, … P6 T91~ (폰이 달라도 번호가 겹치지 않게)
+export const queueOf = (person) => PLAN.filter((t) => !person || t.person === person).map((t) => t.n);
+export const retryFrom = (person) => RETRY_FROM + Math.max(0, PEOPLE.indexOf(person)) * 10;
+export function newProgress(base, person = null) {
+  return { base, person, queue: queueOf(person), idx: 0, retryN: retryFrom(person), redo: false, seated: null, videoSeen: false, running: null, records: [] };
 }
+const planAt = (p, i) => PLAN.find((t) => t.n === (p.queue ?? queueOf(null))[i]) ?? null;
 
 // 지금 할 시험. 다시 하는 중이면 번호만 T41~ 로 바뀐다. 다 끝났으면 null
 export function currentTrial(p) {
-  const t = PLAN[p.idx];
+  const t = planAt(p, p.idx);
   if (!t) return null;
   return { ...t, planN: t.n, n: p.redo ? p.retryN : t.n };
 }
@@ -60,7 +65,7 @@ export function complete(p, rec) {
 // 결과 화면에서 "잘못 시작했어요": 방금 끝난 시험을 무효로 하고 같은 칸을 새 번호로 다시
 export function redoLast(p) {
   const last = p.records[p.records.length - 1];
-  const prev = PLAN[p.idx - 1];
+  const prev = planAt(p, p.idx - 1);
   if (!last || last.state !== 'ok' || p.redo || !prev || prev.n !== last.planN) return p;
   const records = [...p.records.slice(0, -1), { ...last, state: 'void', result: `${last.result} · 무효 → ${tTo(p.retryN)} 다시` }];
   return { ...p, records, idx: p.idx - 1, redo: true };
@@ -76,9 +81,9 @@ export function cut(p, rec, why = '끊음') {
 export const doneOf = (p, person) => p.records.filter((r) => r.state === 'ok' && r.person === person && r.kind !== 'soak').length;
 
 // 이어 하기 안내 한 줄
-export function resumeText(p) {
+export function resumeText(p, label = (person) => person) {
   const t = currentTrial(p);
   if (!t) return '시험은 다 끝났어요. 파일 올리기 화면부터 이어서 할까요?';
   if (t.kind === 'soak') return `무인 60분(${tName(t.n)})부터 이어서 할까요?`;
-  return `${t.person}의 ${KINDS.indexOf(t.kind) + 1}번째(${tName(t.n)})부터 이어서 할까요?`;
+  return `${label(t.person)}의 ${KINDS.indexOf(t.kind) + 1}번째(${tName(t.n)})부터 이어서 할까요?`;
 }
