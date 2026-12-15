@@ -81,10 +81,10 @@ document.getElementById('app').innerHTML = `
     <p class="note" id="g-msg"></p>
     ${demo ? `<div class="demo" id="demo">
       <div class="d-top"><span id="d-clock">00:00.0</span><span id="d-src">-</span></div>
-      <div class="d-label" id="d-label">-</div>
+      <div class="d-label"><span id="d-label">-</span><b id="d-pct"></b></div>
       <div class="d-bars" id="d-bars"></div>
-      <div class="d-row"><span>판단</span><b id="d-gate">-</b></div>
-      <div class="d-row"><span>지연</span><b id="d-lat">-</b></div>
+      <div class="d-gate" id="d-gate">-</div>
+      <div class="d-lat"><span>움직임 → 출력 지연</span><b id="d-lat">-</b><small id="d-infer">-</small></div>
       <div class="d-out" id="d-out">출력 대기</div>
     </div>` : ''}
   </div>
@@ -306,22 +306,27 @@ const SRC_TEXT = {
   rule: ['규칙', '인정'], rule_closed: ['규칙', '안 함'], no_model_rule: ['규칙(모델 없음)', '인정'], no_model_closed: ['규칙(모델 없음)', '안 함'],
   sensor_gap: ['-', '센서 끊김'], no_cue: ['-', '전시 시작 전'],
 };
+const DEMO_FLASH_MS = 600; // 출력 표시가 켜져 있는 시간(화면 표시만)
 function renderDemo() {
   const now = performance.now();
   const el = (Date.now() - st.startedAt) / 1000;
   $('d-clock').textContent = `${String(Math.floor(el / 60)).padStart(2, '0')}:${(el % 60).toFixed(1).padStart(4, '0')}`;
   $('d-src').textContent = model ? `폰 안 랜덤포레스트 ${model.trees.length}그루` : `모델 ${modelNote}`;
   const p = dm.pred;
-  $('d-label').textContent = p ? `${LABEL_KO[p.label] ?? p.label} ${Math.round(p.p * 100)}%` : (st.sensor === 'on' ? '판단 중…' : '센서 허용 필요');
-  $('d-bars').innerHTML = p ? model.classes.map((c, k) => `<i class="${c === p.label ? 'top' : ''}"><em style="width:${Math.round(p.probs[k] * 100)}%"></em><span>${SHORT_KO[c] ?? c}${Math.round(p.probs[k] * 100)}</span></i>`).join('') : '';
+  $('d-label').textContent = p ? (LABEL_KO[p.label] ?? p.label) : (st.sensor === 'on' ? '판단 중…' : '센서 허용 필요');
+  $('d-pct').textContent = p ? `${Math.round(p.p * 100)}%` : '';
+  $('d-bars').innerHTML = p ? model.classes.map((c, k) => `<i class="${c === p.label ? 'top' : ''}"><em style="width:${Math.round(p.probs[k] * 100)}%"></em><span>${SHORT_KO[c] ?? c}</span><u>${Math.round(p.probs[k] * 100)}</u></i>`).join('') : '';
   const j = st.judge;
   const [src, verdict] = j ? (SRC_TEXT[j.reason] ?? [j.reason, '']) : ['-', '-'];
   $('d-gate').textContent = j ? `${src} · ${j.cue === 'pump' ? '영차 기다림' : j.cue === 'spin' ? '좌우 기다림' : '요청 없음'} → ${verdict}` : '-';
-  $('d-gate').className = j?.open ? 'ok' : '';
-  $('d-lat').textContent = `추론 ${dm.inferMs == null ? '-' : dm.inferMs.toFixed(1)}ms · 센서→출력 ${dm.latMs == null ? '-' : Math.round(dm.latMs)}ms`;
-  const fresh = now - dm.outAt < 600;
+  $('d-gate').className = j?.open ? 'd-gate ok' : 'd-gate';
+  // 지연은 멀리서 찍어도 읽히게 초 단위 큰 숫자로(값은 그대로 dm.latMs)
+  $('d-lat').textContent = dm.latMs == null ? '-' : `${(dm.latMs / 1000).toFixed(2)}초`;
+  $('d-infer').textContent = `폰 안 추론 ${dm.inferMs == null ? '-' : `${dm.inferMs.toFixed(1)}ms`}`;
+  const fresh = now - dm.outAt < DEMO_FLASH_MS;
   $('d-out').textContent = fresh ? `▶ 진동 + 소리 + 게이지 +${dm.outN}` : `출력 ${dm.outTotal}번`;
   $('d-out').classList.toggle('on', fresh);
+  document.body.classList.toggle('credit', fresh); // 인정된 순간 게이지 원 테두리도 번쩍
 }
 if (demo) setInterval(renderDemo, 100);
 
