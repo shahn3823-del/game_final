@@ -9,7 +9,7 @@ import { lookupCard } from './ble/cards.js';
 import { startMotion, motionSupported } from './sensors/motion.js';
 import { keepAwake } from './wakelock.js';
 import { createTransport } from '../shared/transport/index.js';
-import { makeState } from '../core/protocol.js';
+import { makeState, parseState } from '../core/protocol.js';
 import { GAME, initial, reduce, percent, phoneSlots, energyCount, cueOf } from '../core/game.js';
 import { createCounters } from '../core/counters.js';
 import { platformOf, normalizeSample } from '../core/device.js';
@@ -25,7 +25,9 @@ const sim = params.get('sim') === '1';
 // ?demo=1: 촬영용 표시(인식 동작·확신·모델/규칙·지연·출력). 판단(gate)·특징·추론은 그대로, 보여 주기만 한다.
 // 이때 진동·소리는 "문지기가 인정한 순간"에만 낸다(인정 전 센 것마다 울리는 진동은 끈다).
 // ?fast=1: 짧은 판(영차 약 7번에 100%). 촬영 1분 안에 끝나게
-const demo = params.get('demo') === '1';
+// ?mirror=1: 노트북에서 여는 중계 화면. 폰(?demo=1)이 보낸 게이지·인식·판단·지연을 그대로 그리기만 한다(센서·추론·판단 없음).
+const mirror = params.get('mirror') === '1';
+const demo = params.get('demo') === '1' || mirror;
 if (params.get('fast') === '1') Object.assign(GAME, GAME.fast);
 document.body.classList.toggle('demo', demo);
 document.body.classList.toggle('flip', params.get('flip') === '1'); // 폰 윗부분을 오른쪽으로 거치했을 때
@@ -247,6 +249,7 @@ $('sim-spin-l')?.addEventListener('click', () => { dispatch({ type: 'rotate', de
 
 // ── 판단: judgeMs 마다 문지기에 묻고, 인정된 만큼만 게임에 넣는다. 한 번에 loop_log 한 줄
 setInterval(() => {
+  if (mirror) return; // 중계 화면은 판단하지 않는다
   const t0 = performance.now();
   const cue = cueOf(game);
   // 모델이 있으면 최근 2초로 추론한다. 샘플이 모자라 특징을 못 만들면 null → 문지기가 규칙으로 판단
@@ -307,32 +310,57 @@ const SRC_TEXT = {
   sensor_gap: ['-', '센서 끊김'], no_cue: ['-', '전시 시작 전'],
 };
 const DEMO_FLASH_MS = 600; // 출력 표시가 켜져 있는 시간(화면 표시만)
+// 촬영용 표시에 쓰는 값 한 묶음. 폰은 이것을 그리고, 같은 것을 'demo' 토픽으로 보내 노트북 중계 화면(?mirror=1)도 똑같이 그린다
+function demoSnapshot() {
+  const p = dm.pred; const j = st.judge;
+  return {
+    el: (Date.now() - st.startedAt) / 1000,
+    src: model ? `폰 안 랜덤포레스트 ${model.trees.length}그루` : `모델 ${modelNote}`,
+    sensor: st.sensor,
+    pred: p ? { label: p.label, p: p.p, probs: p.probs } : null,
+    classes: model ? model.classes : [],
+    judge: j ? { reason: j.reason, cue: j.cue ?? null, open: Boolean(j.open) } : null,
+    inferMs: dm.inferMs, latMs: dm.latMs,
+    fresh: performance.now() - dm.outAt < DEMO_FLASH_MS, outN: dm.outN, outTotal: dm.outTotal,
+  };
+}
+const mv = { snap: null, at: 0 }; // 중계 화면이 마지막으로 받은 묶음
 function renderDemo() {
-  const now = performance.now();
-  const el = (Date.now() - st.startedAt) / 1000;
-  $('d-clock').textContent = `${String(Math.floor(el / 60)).padStart(2, '0')}:${(el % 60).toFixed(1).padStart(4, '0')}`;
-  $('d-src').textContent = model ? `폰 안 랜덤포레스트 ${model.trees.length}그루` : `모델 ${modelNote}`;
-  const p = dm.pred;
-  $('d-label').textContent = p ? (LABEL_KO[p.label] ?? p.label) : (st.sensor === 'on' ? '판단 중…' : '센서 허용 필요');
+  const d = mirror ? mv.snap : demoSnapshot();
+  if (!d) { $('d-label').textContent = '폰 기다리는 중…'; return; }
+  $('d-clock').textContent = `${String(Math.floor(d.el / 60)).padStart(2, '0')}:${(d.el % 60).toFixed(1).padStart(4, '0')}`;
+  $('d-src').textContent = d.src;
+  const p = d.pred;
+  $('d-label').textContent = p ? (LABEL_KO[p.label] ?? p.label) : (d.sensor === 'on' ? '판단 중…' : '센서 허용 필요');
   $('d-pct').textContent = p ? `${Math.round(p.p * 100)}%` : '';
-  $('d-bars').innerHTML = p ? model.classes.map((c, k) => `<i class="${c === p.label ? 'top' : ''}"><em style="width:${Math.round(p.probs[k] * 100)}%"></em><span>${SHORT_KO[c] ?? c}</span><u>${Math.round(p.probs[k] * 100)}</u></i>`).join('') : '';
-  const j = st.judge;
+  $('d-bars').innerHTML = p ? d.classes.map((c, k) => `<i class="${c === p.label ? 'top' : ''}"><em style="width:${Math.round(p.probs[k] * 100)}%"></em><span>${SHORT_KO[c] ?? c}</span><u>${Math.round(p.probs[k] * 100)}</u></i>`).join('') : '';
+  const j = d.judge;
   const [src, verdict] = j ? (SRC_TEXT[j.reason] ?? [j.reason, '']) : ['-', '-'];
   $('d-gate').textContent = j ? `${src} · ${j.cue === 'pump' ? '영차 기다림' : j.cue === 'spin' ? '좌우 기다림' : '요청 없음'} → ${verdict}` : '-';
   $('d-gate').className = j?.open ? 'd-gate ok' : 'd-gate';
   // 지연은 멀리서 찍어도 읽히게 초 단위 큰 숫자로(값은 그대로 dm.latMs)
-  $('d-lat').textContent = dm.latMs == null ? '-' : `${(dm.latMs / 1000).toFixed(2)}초`;
-  $('d-infer').textContent = `폰 안 추론 ${dm.inferMs == null ? '-' : `${dm.inferMs.toFixed(1)}ms`}`;
-  const fresh = now - dm.outAt < DEMO_FLASH_MS;
-  $('d-out').textContent = fresh ? `▶ 진동 + 소리 + 게이지 +${dm.outN}` : `출력 ${dm.outTotal}번`;
-  $('d-out').classList.toggle('on', fresh);
-  document.body.classList.toggle('credit', fresh); // 인정된 순간 게이지 원 테두리도 번쩍
+  $('d-lat').textContent = d.latMs == null ? '-' : `${(d.latMs / 1000).toFixed(2)}초`;
+  $('d-infer').textContent = `폰 안 추론 ${d.inferMs == null ? '-' : `${d.inferMs.toFixed(1)}ms`}`;
+  $('d-out').textContent = d.fresh ? `▶ 진동 + 소리 + 게이지 +${d.outN}` : `출력 ${d.outTotal}번`;
+  $('d-out').classList.toggle('on', d.fresh);
+  document.body.classList.toggle('credit', d.fresh); // 인정된 순간 게이지 원 테두리도 번쩍
 }
 if (demo) setInterval(renderDemo, 100);
+// 중계 화면: 폰이 보낸 게임 상태(게이지)와 촬영용 묶음을 받아 둔다. 값은 모두 폰에서 잰 것이고 여기서는 계산하지 않는다
+if (mirror) {
+  document.body.classList.add('mirror');
+  transport.subscribe('state', (raw) => { const m = parseState(raw); if (m) game = m.game; });
+  transport.subscribe('demo', (raw) => { if (raw && typeof raw === 'object') { mv.snap = raw; mv.at = performance.now(); } });
+  setInterval(() => {
+    const stale = !mv.at || performance.now() - mv.at > CONFIG.staleMs;
+    say(`노트북 중계 화면 · 센서·추론·판단은 폰에서, 여기는 폰이 보낸 값을 그리기만 · 방 ${room} · ${stale ? '폰 연결 확인 중' : '폰에서 받는 중'}`);
+  }, CONFIG.phoneRenderMs);
+}
 
 // ── 게임 시간
 let lastTick = performance.now();
 setInterval(() => {
+  if (mirror) return; // 중계 화면은 게임을 진행하지 않는다
   const now = performance.now();
   if (st.aim) { dispatch({ type: 'aim', deg: st.aim }); st.aim = 0; }
   dispatch({ type: 'tick', dt: Math.min(250, now - lastTick) });
@@ -341,6 +369,8 @@ setInterval(() => {
 
 // ── 화면 전송: 게임 상태 전체를 일정 간격으로
 setInterval(() => {
+  if (mirror) return; // 중계 화면은 받기만 한다
+  if (demo) transport.publish('demo', demoSnapshot());
   st.seq += 1;
   if (st.tx === 'connected') st.sent += 1;
   transport.publish('state', makeState({
