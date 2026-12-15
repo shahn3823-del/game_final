@@ -36,28 +36,39 @@
 .phone .staff { text-align: left; }
 .phone .staff summary { font-size: 16px; opacity: .7; padding: 6px 0; }
 .phone .staff .simrow { margin-bottom: 10px; }
-/* 촬영용(?demo=1): 원과 칸을 줄이고 오른쪽에 인식·판단·지연·출력 표시 */
-.phone.demo .ring { width: 58vmin; height: 58vmin; }
-.phone.demo .ring b { font-size: 17vmin; }
-.phone.demo .side { justify-items: stretch; gap: 1.5vmin; }
-.phone.demo .slots { display: flex; gap: 3vmin; justify-content: center; }
-.phone.demo .side .slot { width: 13vmin; height: 13vmin; }
-.phone.demo .note { min-height: 0; margin: 0; font-size: 4vmin; text-align: center; }
-.phone .demo { background: var(--paper); color: var(--ink); border-radius: 2.5vmin; padding: 2vmin 2.5vmin; display: grid; gap: 1.2vmin;
-  font-size: 3.6vmin; font-variant-numeric: tabular-nums; text-align: left; }
-.phone .demo .d-top { display: flex; justify-content: space-between; opacity: .75; font-size: 3vmin; }
-.phone .demo .d-label { font-size: 7vmin; line-height: 1.1; }
-.phone .demo .d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: .8vmin 2vmin; }
-.phone .demo .d-bars i { position: relative; display: block; height: 4.6vmin; border-radius: 1vmin; box-shadow: inset 0 0 0 .4vmin var(--ink); overflow: hidden; font-style: normal; }
-.phone .demo .d-bars em { position: absolute; inset: 0 auto 0 0; background: rgba(0, 0, 0, .18); }
-.phone .demo .d-bars i.top em { background: var(--pink); }
-.phone .demo .d-bars span { position: relative; padding-left: 1vmin; font-size: 3vmin; line-height: 4.6vmin; }
-.phone .demo .d-row { display: flex; gap: 2vmin; }
-.phone .demo .d-row span { opacity: .6; flex: none; }
-.phone .demo .d-row b { font-weight: 400; }
-.phone .demo .d-row b.ok { text-decoration: underline; text-decoration-thickness: .5vmin; }
-.phone .demo .d-out { font-size: 5vmin; text-align: center; border-radius: 1.5vmin; padding: .6vmin; box-shadow: inset 0 0 0 .4vmin var(--ink); }
-.phone .demo .d-out.on { background: var(--ink); color: var(--paper); }
+/* 촬영용(?demo=1): 카메라로 찍었을 때 읽히게. 어두운 바탕에 밝은 글자(밝은 화면은 영상에서 번져 글자가 날아간다),
+   숫자는 크게, 인정된 순간은 색으로. 왼쪽 게이지 원, 오른쪽 인식·판단·지연·출력 */
+body.phone.demo { background: #06140e; color: var(--paper); }
+.phone.demo main#app { gap: 2vmin 5vmin; padding: 3vmin 5vmin; }
+.phone.demo .ring { width: 62vmin; height: 62vmin; background: conic-gradient(var(--yellow) calc(var(--p, 0) * 1%), rgba(255, 253, 246, .22) 0);
+  box-shadow: 0 0 0 1vmin transparent; transition: box-shadow .12s; }
+.phone.demo .ring b { width: 74%; height: 74%; font-size: 20vmin; background: #06140e; color: var(--paper); }
+.phone.demo.credit .ring { box-shadow: 0 0 0 1.6vmin var(--lime); }
+.phone.demo .side { grid-template-columns: auto minmax(0, 1fr); justify-items: stretch; align-items: center; gap: 1.5vmin 3vmin; }
+.phone.demo .slots { display: flex; gap: 2vmin; }
+.phone.demo .side .slot { width: 10vmin; height: 10vmin; }
+.phone.demo .note { min-height: 0; margin: 0; font-size: 5vmin; text-align: left; color: var(--paper); }
+.phone .demo { grid-column: 1 / -1; background: #0c241a; color: var(--paper); border-radius: 2.5vmin; padding: 2vmin 2.5vmin; display: grid; gap: 1.3vmin;
+  font-size: 4.4vmin; font-variant-numeric: tabular-nums; text-align: left; box-shadow: inset 0 0 0 .5vmin rgba(255, 253, 246, .35); }
+.phone .demo .d-top { display: flex; justify-content: space-between; font-size: 3.6vmin; opacity: .85; }
+.phone .demo .d-label { display: flex; justify-content: space-between; align-items: baseline; gap: 2vmin; font-size: 8vmin; line-height: 1.05; }
+.phone .demo .d-label b { font-weight: 400; font-size: 10vmin; color: var(--yellow); }
+.phone .demo .d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 1vmin 2vmin; }
+.phone .demo .d-bars i { position: relative; display: flex; justify-content: space-between; height: 6.4vmin; border-radius: 1.2vmin;
+  box-shadow: inset 0 0 0 .4vmin rgba(255, 253, 246, .5); overflow: hidden; font-style: normal; font-size: 4.2vmin; line-height: 6.4vmin; padding: 0 1.4vmin; }
+.phone .demo .d-bars em { position: absolute; inset: 0 auto 0 0; background: rgba(255, 253, 246, .25); }
+.phone .demo .d-bars i.top { box-shadow: inset 0 0 0 .5vmin var(--yellow); }
+.phone .demo .d-bars i.top em { background: rgba(255, 210, 63, .5); }
+.phone .demo .d-bars span, .phone .demo .d-bars u { position: relative; text-decoration: none; }
+.phone .demo .d-gate { font-size: 5vmin; padding: .8vmin 1.6vmin; border-radius: 1.5vmin; box-shadow: inset 0 0 0 .4vmin rgba(255, 253, 246, .5); }
+.phone .demo .d-gate.ok { background: var(--lime); color: var(--ink); box-shadow: none; }
+.phone .demo .d-lat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 2vmin; }
+.phone .demo .d-lat span { font-size: 4.4vmin; }
+.phone .demo .d-lat small { font-size: 3.6vmin; opacity: .85; grid-column: 1; }
+.phone .demo .d-lat b { grid-column: 2; grid-row: 1 / span 2; font-weight: 400; font-size: 14vmin; line-height: 1; color: var(--yellow); }
+.phone .demo .d-out { font-size: 5.4vmin; text-align: center; border-radius: 1.5vmin; padding: .8vmin; box-shadow: inset 0 0 0 .4vmin rgba(255, 253, 246, .5); }
+.phone .demo .d-out.on { background: var(--lime); color: var(--ink); box-shadow: none; }
+.phone.demo .staff, .phone.demo #s-msg { color: var(--paper); }
 /* 측정 모드 */
 .phone .trial { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; margin-bottom: 10px;
   background: var(--paper); border-radius: 16px; padding: 12px; font-size: 15px; }
